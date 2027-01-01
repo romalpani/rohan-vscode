@@ -30,9 +30,7 @@ import { ViewContainerLocation } from '../../../common/views.js';
 import { IChatEntitlementService } from '../../../services/chat/common/chatEntitlementService.js';
 import { INativeWorkbenchEnvironmentService } from '../../../services/environment/electron-browser/environmentService.js';
 import { IExtensionService } from '../../../services/extensions/common/extensions.js';
-import { mainWindow } from '../../../../base/browser/window.js';
-import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
-import { IAgentsModeService } from '../../../services/agentsMode/common/agentsMode.js';
+import { IWorkbenchLayoutService } from '../../../services/layout/browser/layoutService.js';
 import { ILifecycleService, ShutdownReason } from '../../../services/lifecycle/common/lifecycle.js';
 import { IUnattendedRestartService } from '../../../services/lifecycle/common/unattendedRestart.js';
 import { ACTION_ID_NEW_CHAT, CHAT_OPEN_ACTION_ID, IChatViewOpenOptions } from '../browser/actions/chatActions.js';
@@ -62,7 +60,7 @@ import { registerInstallDictationModelAction } from './actions/installDictationM
 import { confirmSessionShutdown, getChatUnattendedRestartBlocker, getEffectiveSessionShutdownReason, hasChatWorkThatStops, type IChatShutdownWork, shouldWarnForChatShutdown, willLocalAgentHostResumeWorkingChats } from './chatLifecycle.js';
 import { HoldToVoiceChatInChatViewAction, InlineVoiceChatAction, KeywordActivationContribution, QuickVoiceChatAction, ReadChatResponseAloud, StartVoiceChatAction, StopListeningAction, StopListeningAndSubmitAction, StopReadAloud, StopReadChatItemAloud, VoiceChatInChatViewAction } from './actions/voiceChatActions.js';
 import { ShowAgentsWindowEntryPointAction } from './agentSessions/agentsWindowEntryPointSpotlight.js';
-import { AgentsLauncherAction, OpenWorkspaceInAgentsWindowAction, OpenWorkspaceInAgentsContribution, OpenAgentsWindowAction, OpenChatSessionInAgentsWindowAction, CopilotHarnessIntroductionContribution, ToggleOpenInAgentsWindowTitleBarAction, OpenWorkspaceInAgentsWindowChatTitleAction, OpenWorkspaceInAgentsWindowTitleBarAction, ResetCopilotHarnessIntroductionAction, registerSwitchToAgentsLayoutCommand } from './agentSessions/agentSessionsActions.js';
+import { AgentsLauncherAction, OpenWorkspaceInAgentsWindowAction, OpenWorkspaceInAgentsContribution, OpenAgentsWindowAction, OpenChatSessionInAgentsWindowAction, CopilotHarnessIntroductionContribution, ToggleOpenInAgentsWindowTitleBarAction, OpenWorkspaceInAgentsWindowChatTitleAction, OpenWorkspaceInAgentsWindowTitleBarAction, ResetCopilotHarnessIntroductionAction } from './agentSessions/agentSessionsActions.js';
 import { AgentsWindowInvitationContribution } from './agentSessions/agentsWindowInvitation.js';
 import { AgentHostEditorActivity, IAgentHostEditorActivityService } from './agentSessions/agentHostEditorActivity.js';
 import { NativeBuiltinToolsContribution } from './builtInTools/tools.js';
@@ -89,7 +87,6 @@ class ChatCommandLineHandler extends Disposable {
 		@IWorkbenchLayoutService private readonly layoutService: IWorkbenchLayoutService,
 		@IContextKeyService private readonly contextKeyService: IContextKeyService,
 		@IChatWidgetService private readonly chatWidgetService: IChatWidgetService,
-		@IAgentsModeService private readonly agentsModeService: IAgentsModeService,
 		@IInstantiationService instantiationService: IInstantiationService,
 	) {
 		super();
@@ -111,29 +108,14 @@ class ChatCommandLineHandler extends Disposable {
 
 		const handleOpenChatSession = (_: unknown, ...args: unknown[]) => {
 			const sessionUriString = args[0] as string;
-			const switchToEditorLayout = args[1] === true;
 			this.logService.trace('vscode:openChatSession', sessionUriString);
 
 			const sessionResource = URI.parse(sessionUriString);
-			this.openChatSessionInView(sessionResource, switchToEditorLayout)
+			Promise.resolve(this.chatWidgetService.openSession(sessionResource, ChatViewPaneTarget))
 				.catch(err => this.logService.error('vscode:openChatSession failed', err));
 		};
 		ipcRenderer.on('vscode:openChatSession', handleOpenChatSession);
 		this._register({ dispose: () => ipcRenderer.removeListener('vscode:openChatSession', handleOpenChatSession) });
-
-		const handleSwitchToEditorLayout = (_: unknown, ...args: unknown[]) => {
-			if (typeof args[0] !== 'string') {
-				return;
-			}
-			const folder = URI.parse(args[0]);
-			const sessionResource = typeof args[1] === 'string' ? URI.parse(args[1]) : undefined;
-			this.logService.trace('vscode:switchToEditorLayout', args[0], args[1]);
-
-			this.switchToEditorLayout(folder, sessionResource)
-				.catch(err => this.logService.error('vscode:switchToEditorLayout failed', err));
-		};
-		ipcRenderer.on('vscode:switchToEditorLayout', handleSwitchToEditorLayout);
-		this._register({ dispose: () => ipcRenderer.removeListener('vscode:switchToEditorLayout', handleSwitchToEditorLayout) });
 
 		const handleOpenCopilotCliSession = (_: unknown, ...args: unknown[]) => {
 			const sessionId = args[0];
@@ -148,29 +130,6 @@ class ChatCommandLineHandler extends Disposable {
 		};
 		ipcRenderer.on('vscode:openCopilotCliSession', handleOpenCopilotCliSession);
 		this._register({ dispose: () => ipcRenderer.removeListener('vscode:openCopilotCliSession', handleOpenCopilotCliSession) });
-	}
-
-	private async switchToEditorLayout(folder: URI, sessionResource: URI | undefined): Promise<void> {
-		// Shows the session's folder in this window in place, without opening another window
-		if (!await this.agentsModeService.showFolderInEditor(folder)) {
-			this.logService.warn('vscode:switchToEditorLayout: the folder of the session could not be shown in this window');
-		}
-		if (sessionResource) {
-			await this.openChatSessionInView(sessionResource, true);
-		} else if (!this.layoutService.isVisible(Parts.EDITOR_PART, mainWindow)) {
-			this.layoutService.setPartHidden(false, Parts.EDITOR_PART);
-		}
-	}
-
-	private async openChatSessionInView(sessionResource: URI, switchToEditorLayout: boolean): Promise<void> {
-		if (switchToEditorLayout && !this.layoutService.isVisible(Parts.EDITOR_PART, mainWindow)) {
-			// Showing the editor also restores the secondary sidebar if it was maximized.
-			this.layoutService.setPartHidden(false, Parts.EDITOR_PART);
-		}
-		const widget = await this.chatWidgetService.openSession(sessionResource, ChatViewPaneTarget);
-		if (switchToEditorLayout && !widget) {
-			this.logService.warn('vscode:openChatSession: Chat could not be opened in the editor layout');
-		}
 	}
 
 	private async prompt(args: typeof this.environmentService.args.chat): Promise<void> {
@@ -292,7 +251,6 @@ registerAction2(OpenAgentsWindowAction);
 registerAction2(ShowAgentsWindowEntryPointAction);
 registerAction2(AgentsLauncherAction);
 registerAction2(OpenChatSessionInAgentsWindowAction);
-registerSwitchToAgentsLayoutCommand();
 if (!product.quality) {
 	registerAction2(ResetCopilotHarnessIntroductionAction);
 }
