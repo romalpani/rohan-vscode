@@ -67,7 +67,7 @@ export class OpenSessionInVSCodeAction extends Action2 {
 		});
 	}
 
-	override async run(accessor: ServicesAccessor, context?: { readonly session: ISession; readonly chat: IChat }): Promise<void> {
+	override async run(accessor: ServicesAccessor, context?: { readonly session: ISession; readonly chat: IChat | undefined; readonly changesetId?: string }): Promise<boolean> {
 		const telemetryService = accessor.get(ITelemetryService);
 		logSessionsInteraction(telemetryService, 'openInVSCode');
 
@@ -75,11 +75,11 @@ export class OpenSessionInVSCodeAction extends Action2 {
 
 		// The session of the window it is invoked from, such as from the title row of a chat window, else of the focused window.
 		const target = context?.session ? context : instantiationService.invokeFunction(accessor => resolveSessionCommandTarget(accessor, []));
-		return instantiationService.invokeFunction(openSessionInVSCode, target?.session, target?.chat);
+		return instantiationService.invokeFunction(openSessionInVSCode, target?.session, target?.chat, context?.changesetId);
 	}
 }
 
-export async function openSessionInVSCode(accessor: ServicesAccessor, session: ISession | undefined, chat?: IChat): Promise<void> {
+export async function openSessionInVSCode(accessor: ServicesAccessor, session: ISession | undefined, chat?: IChat, changesetId?: string): Promise<boolean> {
 	const nativeHostService = accessor.get(INativeHostService);
 	const sessionsProvidersService = accessor.get(ISessionsProvidersService);
 	const remoteAgentHostService = accessor.get(IRemoteAgentHostService);
@@ -91,6 +91,9 @@ export async function openSessionInVSCode(accessor: ServicesAccessor, session: I
 	const labelService = accessor.get(ILabelService);
 	const sessionWorkspacesService = accessor.get(ISessionWorkspacesService);
 	const inWindowStack = !!accessor.get(IWindowStackService).stack.get();
+	if (changesetId !== undefined && !inWindowStack) {
+		return false;
+	}
 	const tunnelAuthorityServices: IGitHubEnvironmentTunnelAuthorityServices = {
 		sessionsProvidersService,
 		devTunnelService: accessor.get(IGitHubEnvironmentDevTunnelService),
@@ -102,20 +105,27 @@ export async function openSessionInVSCode(accessor: ServicesAccessor, session: I
 	const workspace = (chat ?? session?.mainChat.get())?.workspace.get();
 	const folders = workspace?.folders;
 	if (!session || !folders?.length) {
+		if (changesetId !== undefined) {
+			return false;
+		}
 		const remoteAuthority = session && resolveRemoteAuthority(session.providerId, sessionsProvidersService, remoteAgentHostService);
-		return nativeHostService.openWindow(remoteAuthority ? { remoteAuthority } : undefined);
+		await nativeHostService.openWindow(remoteAuthority ? { remoteAuthority } : undefined);
+		return true;
 	}
 
 	const foldersToOpen: IFolderToOpen[] = [];
 	let tunnelAuthority: string | undefined;
 	for (const folder of folders) {
 		const folderToOpen = getSessionFolderToOpen(folder, inWindowStack);
+		if (changesetId !== undefined && folderToOpen.scheme !== Schemas.file) {
+			return false;
+		}
 		let folderUri = resolveRemoteFolderUri(folderToOpen, session.providerId, sessionsProvidersService, remoteAgentHostService);
 		if (!folderUri && folderToOpen.scheme === AGENT_HOST_SCHEME) {
 			// Editor windows can't connect through a GitHub environment, but they can through a Dev Tunnel of its computer.
 			tunnelAuthority ??= await resolveGitHubEnvironmentTunnelAuthority(session.providerId, tunnelAuthorityServices);
 			if (tunnelAuthority === 'canceled') {
-				return;
+				return false;
 			}
 			if (tunnelAuthority !== 'unavailable') {
 				// eslint-disable-next-line local/code-agent-host-uri-mapping -- opens a wrapped host folder through the Dev Tunnel's remote authority
@@ -123,7 +133,11 @@ export async function openSessionInVSCode(accessor: ServicesAccessor, session: I
 			}
 		}
 		if (!folderUri) {
-			return nativeHostService.openWindow({ remoteAuthority: null });
+			if (changesetId !== undefined) {
+				return false;
+			}
+			await nativeHostService.openWindow({ remoteAuthority: null });
+			return true;
 		}
 		foldersToOpen.push({
 			folderUri,
@@ -133,13 +147,24 @@ export async function openSessionInVSCode(accessor: ServicesAccessor, session: I
 
 	const chatSessionToOpen = getChatSessionToOpenInEditor(session, chat);
 	const editorChatSession = chatSessionToOpen && getEditorWindowSessionResource(chatSessionToOpen, session.providerId, sessionsProvidersService, remoteAgentHostService, agentHostConnectionsService, tunnelAgentHostService, sshRemoteAgentHostService, locationPreferenceService);
+	if (changesetId !== undefined && !URI.isUri(editorChatSession)) {
+		return false;
+	}
 	if (typeof editorChatSession === 'string') {
 		notifyEditorWindowSessionUnsupported(notificationService, editorChatSession);
 	}
 	// Even with forceNewWindow, an editor window that already shows the workspace or folder is focused instead
 	const workspaceFile = workspace?.workspaceConfig && await getWorkspaceFileToOpen(workspace.workspaceConfig, foldersToOpen.map(folder => folder.folderUri), sessionWorkspacesService);
 	const workspaceToOpen = workspaceFile ?? await findOpenWorkspaceWithFolders(foldersToOpen.map(folder => folder.folderUri), nativeHostService, sessionWorkspacesService);
-	return nativeHostService.openWindow(workspaceToOpen ? [{ workspaceUri: workspaceToOpen }] : foldersToOpen, { forceNewWindow: true, chatSessionToOpen: URI.isUri(editorChatSession) ? editorChatSession : undefined });
+	if (changesetId !== undefined && !workspaceToOpen && foldersToOpen.length !== 1) {
+		return false;
+	}
+	await nativeHostService.openWindow(workspaceToOpen ? [{ workspaceUri: workspaceToOpen }] : foldersToOpen, {
+		forceNewWindow: true,
+		chatSessionToOpen: URI.isUri(editorChatSession) ? editorChatSession : undefined,
+		...(inWindowStack && { chatSessionCodeLayout: changesetId === undefined ? {} : { changesetId } }),
+	});
+	return true;
 }
 
 /**

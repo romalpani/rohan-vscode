@@ -15,7 +15,7 @@ import { Emitter } from '../../../../base/common/event.js';
 import { runWithFakedTimers } from '../../../../base/test/common/virtualScheduling/index.js';
 import { Codicon } from '../../../../base/common/codicons.js';
 import { isIMenuItem, MenuId, MenuRegistry } from '../../../../platform/actions/common/actions.js';
-import { AuxiliaryBarMaximizedContext, AuxiliaryBarMaximizeHiddenContext, ChatPartEnabledContext, ChatPartVisibleContext } from '../../../common/contextkeys.js';
+import { ActiveAuxiliaryContext, AuxiliaryBarMaximizedContext, AuxiliaryBarMaximizeHiddenContext, ChatPartEnabledContext, ChatPartVisibleContext, ChatViewContainerId } from '../../../common/contextkeys.js';
 import '../../../browser/parts/auxiliarybar/auxiliaryBarActions.js';
 import { DisposableStore, toDisposable } from '../../../../base/common/lifecycle.js';
 import { generateUuid } from '../../../../base/common/uuid.js';
@@ -332,6 +332,28 @@ suite('Auxiliary Bar - Auto-hide view container bar', () => {
 			maximizedInWindowStack: false,
 			restoredInWindowStack: true,
 		});
+	});
+
+	test('gives Chat a standalone title in a restored stack without hiding other view containers', () => {
+		const instantiationService = workbenchInstantiationService({}, store);
+		const contextKeyService = store.add(instantiationService.createInstance(ContextKeyService));
+		instantiationService.stub(IContextKeyService, contextKeyService);
+		instantiationService.stub(IViewDescriptorService, store.add(instantiationService.createInstance(ViewDescriptorService)));
+		instantiationService.stub(IConfigurationService, new TestConfigurationService({ workbench: { activityBar: { autoHide: false } } }));
+		registerContainerWithView();
+		const inWindowStack = InWindowStackContext.bindTo(contextKeyService);
+		const part = store.add(instantiationService.createInstance(AutoHideAuxiliaryBarPart));
+		const container = document.createElement('div');
+		part.create(container);
+		ActiveAuxiliaryContext.bindTo(contextKeyService).set(ChatViewContainerId);
+		const barRendered = () => !!container.querySelector('.composite-bar-container');
+
+		const outsideStack = barRendered();
+		inWindowStack.set(true);
+		const standaloneTitle = !barRendered();
+		registerContainerWithView();
+
+		assert.deepStrictEqual([outsideStack, standaloneTitle, barRendered()], [true, true, true]);
 	});
 
 	test('shows the bar of a window that starts maximized outside a window stack', () => {

@@ -9,7 +9,8 @@ import { Action2, MenuId, MenuRegistry, registerAction2 } from '../../../../plat
 import { ContextKeyExpr } from '../../../../platform/contextkey/common/contextkey.js';
 import { registerIcon } from '../../../../platform/theme/common/iconRegistry.js';
 import { Categories } from '../../../../platform/action/common/actionCommonCategories.js';
-import { AuxiliaryBarMaximizeHiddenContext, AuxiliaryBarMaximizedContext, ChatPartVisibleContext, AuxiliaryBarVisibleContext, IsAuxiliaryWindowContext, IsSessionsWindowContext, SecondarySideBarVisibleContext } from '../../../common/contextkeys.js';
+import { AuxiliaryBarMaximizeHiddenContext, AuxiliaryBarMaximizedContext, AuxiliaryBarShowingChat, ChatPartVisibleContext, AuxiliaryBarVisibleContext, IsAuxiliaryWindowContext, IsSessionsWindowContext, SecondarySideBarVisibleContext } from '../../../common/contextkeys.js';
+import { InWindowStackContext } from '../../../services/windowStack/common/windowStack.js';
 import { ViewContainerLocation, ViewContainerLocationToString } from '../../../common/views.js';
 import { ActivityBarPosition, IWorkbenchLayoutService, LayoutSettings, Parts } from '../../../services/layout/browser/layoutService.js';
 import { IPaneCompositePartService } from '../../../services/panecomposite/browser/panecomposite.js';
@@ -82,7 +83,10 @@ MenuRegistry.appendMenuItem(MenuId.AuxiliaryBarTitle, {
 	},
 	group: 'navigation',
 	order: 2,
-	when: ContextKeyExpr.equals(`config.${LayoutSettings.ACTIVITY_BAR_LOCATION}`, ActivityBarPosition.DEFAULT)
+	when: ContextKeyExpr.and(
+		ContextKeyExpr.equals(`config.${LayoutSettings.ACTIVITY_BAR_LOCATION}`, ActivityBarPosition.DEFAULT),
+		ContextKeyExpr.or(InWindowStackContext.negate(), AuxiliaryBarShowingChat.negate())
+	)
 });
 
 registerAction2(class extends Action2 {
@@ -238,7 +242,7 @@ class MaximizeAuxiliaryBar extends Action2 {
 }
 registerAction2(MaximizeAuxiliaryBar);
 
-class RestoreAuxiliaryBar extends Action2 {
+export class RestoreAuxiliaryBar extends Action2 {
 
 	static readonly ID = 'workbench.action.restoreAuxiliaryBar';
 

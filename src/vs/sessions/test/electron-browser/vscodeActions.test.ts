@@ -262,6 +262,25 @@ suite('VS Code Actions', () => {
 		});
 	});
 
+	test('hands off the selected chat and changeset to a stacked workspace in Code layout', async () => {
+		const opened: (IOpenWindowOptions | undefined)[] = [];
+		instantiationService.stub(INativeHostService, upcastPartial<INativeHostService>({
+			openWindow: async (_toOpen?: IOpenEmptyWindowOptions | IWindowOpenable[], options?: IOpenWindowOptions) => { opened.push(options); },
+		}));
+		const session = createSession('session', true, [URI.file('/work/repo')]);
+		const chat = session.mainChat.get();
+
+		const outsideStack = await instantiationService.invokeFunction(openSessionInVSCode, session, chat, 'branch');
+		instantiationService.stub(IWindowStackService, upcastPartial<IWindowStackService>({ stack: constObservable({ windows: [], agents: undefined }) }));
+		const insideStack = await instantiationService.invokeFunction(openSessionInVSCode, session, chat, 'branch');
+
+		assert.deepStrictEqual({ outsideStack, insideStack, opened }, {
+			outsideStack: false,
+			insideStack: true,
+			opened: [{ forceNewWindow: true, chatSessionToOpen: chat.resource, chatSessionCodeLayout: { changesetId: 'branch' } }],
+		});
+	});
+
 	test('focuses an editor window whose workspace has exactly the session\'s folders', async () => {
 		const alpha = URI.file('/work/alpha');
 		const beta = URI.file('/work/beta');

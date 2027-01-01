@@ -29,6 +29,7 @@ import { IInstantiationService } from '../../../../../../platform/instantiation/
 import { IMenuService, MenuId, MenuItemAction, SubmenuItemAction } from '../../../../../../platform/actions/common/actions.js';
 import { IContextKeyService } from '../../../../../../platform/contextkey/common/contextkey.js';
 import { InEditorZenModeContext } from '../../../../../common/contextkeys.js';
+import { InWindowStackContext } from '../../../../../services/windowStack/common/windowStack.js';
 import { HiddenItemStrategy, WorkbenchToolBar } from '../../../../../../platform/actions/browser/toolbar.js';
 import { DropdownWithPrimaryActionViewItem } from '../../../../../../platform/actions/browser/dropdownWithPrimaryActionViewItem.js';
 import { createActionViewItem } from '../../../../../../platform/actions/browser/menuEntryActionViewItem.js';
@@ -1459,7 +1460,7 @@ export class AgentTitleBarStatusRendering extends Disposable implements IWorkben
 		const updateClass = () => {
 			const commandCenterEnabled = configurationService.getValue<boolean>(LayoutSettings.COMMAND_CENTER) === true;
 			const statusMode = getAgentStatusSettingMode(configurationService, contextKeyService);
-			const enabled = commandCenterEnabled && chatEnabled && statusMode !== 'hidden';
+			const enabled = commandCenterEnabled && chatEnabled && statusMode !== 'hidden' && !InWindowStackContext.getValue(contextKeyService);
 			const enhanced = enabled && statusMode === 'compact';
 
 			mainWindow.document.body.classList.toggle('agent-status-enabled', enabled);
@@ -1477,8 +1478,9 @@ export class AgentTitleBarStatusRendering extends Disposable implements IWorkben
 				updateClass();
 			}
 		}));
+		const statusContextKeys = new Set(['chatIsEnabled', InEditorZenModeContext.key, InWindowStackContext.key]);
 		this._register(contextKeyService.onDidChangeContext(e => {
-			if (e.affectsSome(new Set(['chatIsEnabled', InEditorZenModeContext.key]))) {
+			if (e.affectsSome(statusContextKeys)) {
 				chatEnabled = !!contextKeyService.getContextKeyValue<boolean>('chatIsEnabled');
 				updateClass();
 			}

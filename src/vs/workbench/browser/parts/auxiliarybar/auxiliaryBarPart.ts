@@ -13,7 +13,7 @@ import { INotificationService } from '../../../../platform/notification/common/n
 import { IStorageService } from '../../../../platform/storage/common/storage.js';
 import { contrastBorder } from '../../../../platform/theme/common/colorRegistry.js';
 import { IThemeService } from '../../../../platform/theme/common/themeService.js';
-import { ActiveAuxiliaryContext, AuxiliaryBarFocusContext } from '../../../common/contextkeys.js';
+import { ActiveAuxiliaryContext, AuxiliaryBarFocusContext, AuxiliaryBarShowingChat } from '../../../common/contextkeys.js';
 import { ACTIVITY_BAR_BADGE_BACKGROUND, ACTIVITY_BAR_BADGE_FOREGROUND, ACTIVITY_BAR_TOP_ACTIVE_BORDER, ACTIVITY_BAR_TOP_DRAG_AND_DROP_BORDER, ACTIVITY_BAR_TOP_FOREGROUND, ACTIVITY_BAR_TOP_INACTIVE_FOREGROUND, PANEL_ACTIVE_TITLE_BORDER, PANEL_ACTIVE_TITLE_FOREGROUND, PANEL_DRAG_AND_DROP_BORDER, PANEL_INACTIVE_TITLE_FOREGROUND, SIDE_BAR_BACKGROUND, SIDE_BAR_BORDER, SIDE_BAR_TITLE_BORDER, SIDE_BAR_FOREGROUND } from '../../../common/theme.js';
 import { IViewDescriptorService, ViewContainerLocation } from '../../../common/views.js';
 import { IExtensionService } from '../../../services/extensions/common/extensions.js';
@@ -165,10 +165,10 @@ export class AuxiliaryBarPart extends AbstractPaneCompositePart {
 			}
 		}));
 
-		const inWindowStackKeys = new Set([InWindowStackContext.key]);
+		const stackTitleKeys = new Set([InWindowStackContext.key, ActiveAuxiliaryContext.key]);
 		this._register(Event.any(
 			layoutService.onDidChangeAuxiliaryBarMaximized,
-			Event.filter(contextKeyService.onDidChangeContext, e => layoutService.isAuxiliaryBarMaximized() && e.affectsSome(inWindowStackKeys))
+			Event.filter(contextKeyService.onDidChangeContext, e => e.affectsSome(stackTitleKeys))
 		)(() => {
 			// Creating the part shows the composite bar as it should be
 			if (this.getContainer()) {
@@ -181,7 +181,7 @@ export class AuxiliaryBarPart extends AbstractPaneCompositePart {
 
 	private onDidChangeAutoHideViewContainers(e: { before: number; after: number }): void {
 		// Only update if auto-hide is enabled and composite bar would show
-		const autoHide = this.configurationService.getValue<boolean>(LayoutSettings.ACTIVITY_BAR_AUTO_HIDE);
+		const autoHide = InWindowStackContext.getValue(this.contextKeyService) || this.configurationService.getValue<boolean>(LayoutSettings.ACTIVITY_BAR_AUTO_HIDE);
 		if (autoHide && this.configuration.position !== ActivityBarPosition.HIDDEN) {
 			const visibleBefore = e.before > 1;
 			const visibleAfter = e.after > 1;
@@ -374,9 +374,9 @@ export class AuxiliaryBarPart extends AbstractPaneCompositePart {
 			return false;
 		}
 
-		// Maximized in a window stack, the Secondary Side Bar is the Agents layout of the window's workspace, whose
-		// chat shows under its own title rather than as a tab
-		if (this.layoutService.isAuxiliaryBarMaximized() && InWindowStackContext.getValue(this.contextKeyService)) {
+		// Chat has a standalone title in both workspace layouts. Keep the switcher in Code when other containers need it.
+		if (InWindowStackContext.getValue(this.contextKeyService) && (this.layoutService.isAuxiliaryBarMaximized() ||
+			(this.contextKeyService.contextMatchesRules(AuxiliaryBarShowingChat) && this.visibleViewContainersTracker.visibleCount <= 1))) {
 			return false;
 		}
 

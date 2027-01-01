@@ -14,8 +14,11 @@ import { Codicon } from '../../../../../../base/common/codicons.js';
 import { localize } from '../../../../../../nls.js';
 import { ContextKeyExpr } from '../../../../../../platform/contextkey/common/contextkey.js';
 import { ProductQualityContext } from '../../../../../../platform/contextkey/common/contextkeys.js';
-import { InEditorZenModeContext } from '../../../../../common/contextkeys.js';
+import { AuxiliaryBarMaximizedContext, AuxiliaryBarShowingChat, InEditorZenModeContext, SecondarySideBarVisibleContext } from '../../../../../common/contextkeys.js';
 import { ChatAgentLocation, ChatConfiguration } from '../../../common/constants.js';
+import { RestoreAuxiliaryBar } from '../../../../../browser/parts/auxiliarybar/auxiliaryBarActions.js';
+import { InWindowStackContext } from '../../../../../services/windowStack/common/windowStack.js';
+import { TOGGLE_CHAT_ACTION_ID } from '../../actions/chatActions.js';
 import { ChatContextKeys } from '../../../common/actions/chatContextKeys.js';
 import { Disposable, DisposableStore, IDisposable } from '../../../../../../base/common/lifecycle.js';
 import { IChatWidget, IChatWidgetService } from '../../chat.js';
@@ -268,12 +271,34 @@ MenuRegistry.appendMenuItem(MenuId.CommandCenter, {
 	icon: Codicon.chatSparkle,
 	when: ContextKeyExpr.and(
 		ChatContextKeys.enabled,
+		InWindowStackContext.negate(),
 		ContextKeyExpr.notEquals(`config.${ChatConfiguration.AgentStatusEnabled}`, 'hidden'),
 		ContextKeyExpr.notEquals(`config.${ChatConfiguration.AgentStatusEnabled}`, false),
 		InEditorZenModeContext.negate()
 	),
 	order: 10002 // to the right of the chat button
 });
+
+const expandedWorkspaceChat = ContextKeyExpr.and(AuxiliaryBarMaximizedContext, AuxiliaryBarShowingChat)!;
+const workspaceChatControls = ContextKeyExpr.and(InWindowStackContext, ChatContextKeys.enabled, InEditorZenModeContext.negate());
+MenuRegistry.appendMenuItems([
+	{
+		id: MenuId.CommandCenter,
+		item: {
+			command: { id: RestoreAuxiliaryBar.ID, title: localize('workspaceChat.restoreCode', "Return to Editor"), icon: Codicon.vscodeInsiders },
+			when: ContextKeyExpr.and(workspaceChatControls, expandedWorkspaceChat),
+			order: 10002,
+		}
+	},
+	{
+		id: MenuId.CommandCenter,
+		item: {
+			command: { id: TOGGLE_CHAT_ACTION_ID, title: localize('workspaceChat.toggle', "Toggle Workspace Chat"), icon: Codicon.chatSparkle, toggled: ContextKeyExpr.and(AuxiliaryBarShowingChat, SecondarySideBarVisibleContext) },
+			when: ContextKeyExpr.and(workspaceChatControls, expandedWorkspaceChat.negate()),
+			order: 10002,
+		}
+	}
+]);
 
 // Add to the global title bar if command center is disabled
 MenuRegistry.appendMenuItem(MenuId.TitleBar, {

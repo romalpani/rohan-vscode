@@ -43,7 +43,7 @@ import './actions/chatAppWindowScreenshotActions.js';
 import { AgentHostModelRouterRegistrar } from '../browser/agentSessions/agentHost/agentHostModelRouterRegistrar.js';
 import { AgentSessionProviders, getAgentSessionProviderName } from '../browser/agentSessions/agentSessions.js';
 import { IAgentSessionsService } from '../browser/agentSessions/agentSessionsService.js';
-import { ChatViewPaneTarget, IChatWidgetService } from '../browser/chat.js';
+import { IChatWidgetService } from '../browser/chat.js';
 import { ChatSessionPosition, openChatSession } from '../browser/chatSessions/chatSessions.contribution.js';
 import { CopilotCliSessionLinkOpener } from '../browser/copilotCliSessionLink.js';
 import { IAgentHostService } from '../../../../platform/agentHost/common/agentService.js';
@@ -86,7 +86,6 @@ class ChatCommandLineHandler extends Disposable {
 		@ILogService private readonly logService: ILogService,
 		@IWorkbenchLayoutService private readonly layoutService: IWorkbenchLayoutService,
 		@IContextKeyService private readonly contextKeyService: IContextKeyService,
-		@IChatWidgetService private readonly chatWidgetService: IChatWidgetService,
 		@IInstantiationService instantiationService: IInstantiationService,
 	) {
 		super();
@@ -105,17 +104,6 @@ class ChatCommandLineHandler extends Disposable {
 		};
 		ipcRenderer.on('vscode:handleChatRequest', handleChatRequest);
 		this._register({ dispose: () => ipcRenderer.removeListener('vscode:handleChatRequest', handleChatRequest) });
-
-		const handleOpenChatSession = (_: unknown, ...args: unknown[]) => {
-			const sessionUriString = args[0] as string;
-			this.logService.trace('vscode:openChatSession', sessionUriString);
-
-			const sessionResource = URI.parse(sessionUriString);
-			Promise.resolve(this.chatWidgetService.openSession(sessionResource, ChatViewPaneTarget))
-				.catch(err => this.logService.error('vscode:openChatSession failed', err));
-		};
-		ipcRenderer.on('vscode:openChatSession', handleOpenChatSession);
-		this._register({ dispose: () => ipcRenderer.removeListener('vscode:openChatSession', handleOpenChatSession) });
 
 		const handleOpenCopilotCliSession = (_: unknown, ...args: unknown[]) => {
 			const sessionId = args[0];

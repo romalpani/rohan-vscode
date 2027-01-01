@@ -376,7 +376,7 @@ export class NativeHostMainService extends Disposable implements INativeHostMain
 			// not sent to an ambiguous target.
 			const chatSessionToOpen = options.chatSessionToOpen;
 			if (chatSessionToOpen && windows.length === 1) {
-				windows[0].sendWhenReady('vscode:openChatSession', CancellationToken.None, URI.revive(chatSessionToOpen).toString());
+				windows[0].sendWhenReady('vscode:openChatSession', CancellationToken.None, URI.revive(chatSessionToOpen).toString(), options.chatSessionCodeLayout);
 			}
 		}
 	}

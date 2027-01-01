@@ -208,6 +208,7 @@ import './contrib/chat/electron-browser/tunnelHost.contribution.js';
 
 // Sessions
 import './contrib/sessions/electron-browser/shareThisComputer.contribution.js';
+import './contrib/sessions/electron-browser/workspaceChatHandoff.contribution.js';
 
 // Encryption
 import './contrib/encryption/electron-browser/encryption.contribution.js';

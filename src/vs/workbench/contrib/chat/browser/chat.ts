@@ -34,6 +34,7 @@ import { CHAT_PROVIDER_ID } from '../common/participants/chatParticipantContribT
 import { ChatRequestQueueKind, IChatElicitationRequest, IChatLocationData, IChatSendRequestOptions } from '../common/chatService/chatService.js';
 import { IChatResponseViewModel, IChatViewModel, ChatViewModelItem } from '../common/model/chatViewModel.js';
 import { ChatAgentLocation, ChatModeKind, IResolvedNewChatSessionType } from '../common/constants.js';
+import { ChatViewContainerId } from '../../../common/contextkeys.js';
 import { ChatAttachmentModel } from './attachments/chatAttachmentModel.js';
 import { IChatEditorOptions } from './widgetHosts/editor/chatEditor.js';
 import { ChatInputPart, IChatInputHostModelSelection, IChatInputHostSubmit, IChatInputPartOptions } from './widget/input/chatInputPart.js';
@@ -739,7 +740,7 @@ export interface IChatCodeBlockContextProviderService {
 }
 
 export const ChatViewId = `workbench.panel.chat.view.${CHAT_PROVIDER_ID}`;
-export const ChatViewContainerId = 'workbench.panel.chat';
+export { ChatViewContainerId };
 
 /** The default keybindings of {@link ChatViewContainerId}, which toggles the Chat view. */
 export const ChatViewOpenKeybindings: IKeybindings = {

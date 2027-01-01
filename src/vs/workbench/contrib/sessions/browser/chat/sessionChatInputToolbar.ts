@@ -10,6 +10,7 @@ import { groupBy } from '../../../../../base/common/collections.js';
 import { Event } from '../../../../../base/common/event.js';
 import { structuralEquals } from '../../../../../base/common/equals.js';
 import { toErrorMessage } from '../../../../../base/common/errorMessage.js';
+import { onUnexpectedError } from '../../../../../base/common/errors.js';
 import { status } from '../../../../../base/browser/ui/aria/aria.js';
 import { Disposable, MutableDisposable, toDisposable } from '../../../../../base/common/lifecycle.js';
 import { CancellationTokenSource } from '../../../../../base/common/cancellation.js';
@@ -20,6 +21,7 @@ import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { URI } from '../../../../../base/common/uri.js';
 import { IClipboardService } from '../../../../../platform/clipboard/common/clipboardService.js';
 import { ICommandService } from '../../../../../platform/commands/common/commands.js';
+import { ContextKeyExpr, IContextKeyService } from '../../../../../platform/contextkey/common/contextkey.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { IOpenerService } from '../../../../../platform/opener/common/opener.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
@@ -74,6 +76,11 @@ import { ChatPillHoverCache, createChatPillHover } from '../../../../browser/cha
 import { EditorsOrder } from '../../../../common/editor.js';
 import { EditorInput } from '../../../../common/editor/editorInput.js';
 import { ISessionsHostLayoutService } from '../../../../services/sessions/browser/sessionsHostLayoutService.js';
+import { InWindowStackContext } from '../../../../services/windowStack/common/windowStack.js';
+import { IsSessionsWindowContext } from '../../../../common/contextkeys.js';
+import { OPEN_SESSION_IN_VSCODE_COMMAND_ID } from '../../common/sessionCommands.js';
+
+const stackedAgentsWindow = ContextKeyExpr.and(InWindowStackContext, IsSessionsWindowContext);
 
 /** Fake artifacts for the pill debug overlay. */
 function buildDebugArtifactSections(debugData: ISessionChatPillsDebugData, copy: (value: string) => void): readonly IChatPillSection[] {
@@ -435,6 +442,7 @@ export class SessionChatInputToolbar extends Disposable {
 		changesOptions: ISessionChatInputToolbarChangesOptions | undefined,
 		@IClipboardService clipboardService: IClipboardService,
 		@ICommandService commandService: ICommandService,
+		@IContextKeyService contextKeyService: IContextKeyService,
 		@IGitHubService gitHubService: IGitHubService,
 		@ISessionsService private readonly _sessionsService: ISessionsService,
 		@ISessionHost private readonly _sessionHost: ISessionHost,
@@ -747,14 +755,19 @@ export class SessionChatInputToolbar extends Disposable {
 						logService.trace('[SessionChatInputToolbar] The chat window of the chat is not available, not opening its changes');
 						return;
 					}
-					revealEditorTarget(hostLayoutService, target);
-					void sessionChangesService.openChangesEditor(session.resource, {
-						changesetSelection: {
-							kind: 'id',
-							id: getChangesPillChangesetId(session, chat, workspace, undefined),
-						},
-						chatResource: target !== 'main' ? chat?.resource : undefined,
-					}, target !== 'main' ? target.mainPart.activeGroup : undefined);
+					const changesetId = getChangesPillChangesetId(session, chat, workspace, undefined);
+					const openChanges = async () => {
+						if (target === 'main' && contextKeyService.contextMatchesRules(stackedAgentsWindow) &&
+							await commandService.executeCommand(OPEN_SESSION_IN_VSCODE_COMMAND_ID, { session, chat, changesetId }) === true) {
+							return;
+						}
+						revealEditorTarget(hostLayoutService, target);
+						await sessionChangesService.openChangesEditor(session.resource, {
+							changesetSelection: { kind: 'id', id: changesetId },
+							chatResource: target !== 'main' ? chat?.resource : undefined,
+						}, target !== 'main' ? target.mainPart.activeGroup : undefined);
+					};
+					void openChanges().catch(onUnexpectedError);
 				},
 				getContextMenuPrimaryActions: () => changesOptions?.contextMenuActions?.() ?? [],
 			},

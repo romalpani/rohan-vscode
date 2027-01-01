@@ -77,6 +77,9 @@ export interface IOpenWindowOptions extends IBaseOpenWindowsOptions {
 	 * the Agents window) so the new window restores both the folder and session.
 	 */
 	readonly chatSessionToOpen?: URI;
+
+	/** Restore the Code layout for the handed-off chat, optionally opening a specific changeset. */
+	readonly chatSessionCodeLayout?: { readonly changesetId?: string };
 }
 
 export interface IAddRemoveFoldersRequest {
