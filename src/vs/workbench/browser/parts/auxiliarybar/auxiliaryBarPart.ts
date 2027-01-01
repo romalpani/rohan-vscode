@@ -17,6 +17,7 @@ import { ActiveAuxiliaryContext, AuxiliaryBarFocusContext } from '../../../commo
 import { ACTIVITY_BAR_BADGE_BACKGROUND, ACTIVITY_BAR_BADGE_FOREGROUND, ACTIVITY_BAR_TOP_ACTIVE_BORDER, ACTIVITY_BAR_TOP_DRAG_AND_DROP_BORDER, ACTIVITY_BAR_TOP_FOREGROUND, ACTIVITY_BAR_TOP_INACTIVE_FOREGROUND, PANEL_ACTIVE_TITLE_BORDER, PANEL_ACTIVE_TITLE_FOREGROUND, PANEL_DRAG_AND_DROP_BORDER, PANEL_INACTIVE_TITLE_FOREGROUND, SIDE_BAR_BACKGROUND, SIDE_BAR_BORDER, SIDE_BAR_TITLE_BORDER, SIDE_BAR_FOREGROUND } from '../../../common/theme.js';
 import { IViewDescriptorService, ViewContainerLocation } from '../../../common/views.js';
 import { IExtensionService } from '../../../services/extensions/common/extensions.js';
+import { InWindowStackContext } from '../../../services/windowStack/common/windowStack.js';
 import { ActivityBarPosition, IWorkbenchLayoutService, LayoutSettings, Parts, Position } from '../../../services/layout/browser/layoutService.js';
 import { HoverPosition } from '../../../../base/browser/ui/hover/hoverWidget.js';
 import { IAction, Separator, SubmenuAction, toAction } from '../../../../base/common/actions.js';
@@ -36,6 +37,7 @@ import { VisibleViewContainersTracker } from '../visibleViewContainersTracker.js
 import { Extensions } from '../../panecomposite.js';
 import { IToolBarResponsiveBehaviorOptions } from '../../../../base/browser/ui/toolbar/toolbar.js';
 import { Delayer } from '../../../../base/common/async.js';
+import { Event } from '../../../../base/common/event.js';
 import { onUnexpectedError } from '../../../../base/common/errors.js';
 import { MicrotaskDelay } from '../../../../base/common/symbols.js';
 
@@ -159,6 +161,17 @@ export class AuxiliaryBarPart extends AbstractPaneCompositePart {
 				this.configuration = this.resolveConfiguration();
 				this.updateCompositeBar(true);
 			} else if (e.affectsConfiguration(LayoutSettings.ACTIVITY_BAR_AUTO_HIDE)) {
+				this.onDidChangeActivityBarLocation();
+			}
+		}));
+
+		const inWindowStackKeys = new Set([InWindowStackContext.key]);
+		this._register(Event.any(
+			layoutService.onDidChangeAuxiliaryBarMaximized,
+			Event.filter(contextKeyService.onDidChangeContext, e => layoutService.isAuxiliaryBarMaximized() && e.affectsSome(inWindowStackKeys))
+		)(() => {
+			// Creating the part shows the composite bar as it should be
+			if (this.getContainer()) {
 				this.onDidChangeActivityBarLocation();
 			}
 		}));
@@ -358,6 +371,12 @@ export class AuxiliaryBarPart extends AbstractPaneCompositePart {
 
 	protected shouldShowCompositeBar(): boolean {
 		if (this.configuration.position === ActivityBarPosition.HIDDEN) {
+			return false;
+		}
+
+		// Maximized in a window stack, the Secondary Side Bar is the Agents layout of the window's workspace, whose
+		// chat shows under its own title rather than as a tab
+		if (this.layoutService.isAuxiliaryBarMaximized() && InWindowStackContext.getValue(this.contextKeyService)) {
 			return false;
 		}
 

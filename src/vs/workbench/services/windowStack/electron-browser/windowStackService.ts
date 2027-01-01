@@ -5,12 +5,14 @@
 
 import { equals } from '../../../../base/common/objects.js';
 import { Disposable } from '../../../../base/common/lifecycle.js';
-import { IObservable, observableValue } from '../../../../base/common/observable.js';
+import { autorun, IObservable, observableValue } from '../../../../base/common/observable.js';
+import { IContextKeyService } from '../../../../platform/contextkey/common/contextkey.js';
 import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
 import { INativeHostService } from '../../../../platform/native/common/native.js';
 import { IPoint } from '../../../../platform/window/common/window.js';
 import { IWindowStack } from '../../../../platform/window/common/windowStacks.js';
-import { IWindowStackService } from '../common/windowStack.js';
+import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
+import { InWindowStackContext, IWindowStackService } from '../common/windowStack.js';
 
 export class NativeWindowStackService extends Disposable implements IWindowStackService {
 
@@ -70,3 +72,20 @@ export class NativeWindowStackService extends Disposable implements IWindowStack
 }
 
 registerSingleton(IWindowStackService, NativeWindowStackService, InstantiationType.Delayed);
+
+class WindowStackContextKeys extends Disposable implements IWorkbenchContribution {
+
+	static readonly ID = 'workbench.contrib.windowStackContextKeys';
+
+	constructor(
+		@IWindowStackService windowStackService: IWindowStackService,
+		@IContextKeyService contextKeyService: IContextKeyService,
+	) {
+		super();
+
+		const inWindowStack = InWindowStackContext.bindTo(contextKeyService);
+		this._register(autorun(reader => inWindowStack.set(!!windowStackService.stack.read(reader))));
+	}
+}
+
+registerWorkbenchContribution2(WindowStackContextKeys.ID, WindowStackContextKeys, WorkbenchPhase.BlockRestore);

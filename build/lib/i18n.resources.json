@@ -535,6 +535,10 @@
 			"project": "vscode-workbench"
 		},
 		{
+			"name": "vs/workbench/services/windowStack",
+			"project": "vscode-workbench"
+		},
+		{
 			"name": "vs/workbench/services/decorations",
 			"project": "vscode-workbench"
 		},

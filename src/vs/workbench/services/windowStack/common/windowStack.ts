@@ -4,11 +4,16 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { IObservable } from '../../../../base/common/observable.js';
+import { localize } from '../../../../nls.js';
+import { RawContextKey } from '../../../../platform/contextkey/common/contextkey.js';
 import { createDecorator } from '../../../../platform/instantiation/common/instantiation.js';
 import { IPoint } from '../../../../platform/window/common/window.js';
 import { IWindowStack } from '../../../../platform/window/common/windowStacks.js';
 
 export const IWindowStackService = createDecorator<IWindowStackService>('windowStackService');
+
+/** Whether this window is in a window stack, see `window.stackWindows`. */
+export const InWindowStackContext = new RawContextKey<boolean>('inWindowStack', false, localize('inWindowStack', "Whether the window shares its window on screen with other windows."));
 
 /**
  * The window stack of this window, see `window.stackWindows`: the windows that share its window on screen, of which only

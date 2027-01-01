@@ -68,6 +68,7 @@ import { ChatWidget, layoutChatWidgetForInputHeight } from '../../widget/chatWid
 import { ChatViewWelcomeController, IViewWelcomeDelegate } from '../../viewsWelcome/chatViewWelcomeController.js';
 import { IChatViewsWelcomeDescriptor } from '../../viewsWelcome/chatViewsWelcome.js';
 import { IWorkbenchLayoutService, LayoutSettings, Position } from '../../../../../services/layout/browser/layoutService.js';
+import { InWindowStackContext } from '../../../../../services/windowStack/common/windowStack.js';
 import { AgentSessionsViewerOrientation, AgentSessionsViewerPosition } from '../../agentSessions/agentSessions.js';
 import { IChatViewSessionsListControl } from './chatViewSessionsList.js';
 import { IProgressService } from '../../../../../../platform/progress/common/progress.js';
@@ -292,7 +293,9 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 				sideSessionsOnRightPosition = panelPosition !== Position.LEFT;
 				break;
 			default:
-				sideSessionsOnRightPosition = sideBarPosition === Position.LEFT;
+				// Maximized in a window stack, the Secondary Side Bar is the Agents layout of the window's workspace,
+				// which like the Agents window lists the sessions beside the window stack's bar
+				sideSessionsOnRightPosition = this.isMaximizedInWindowStack() ? false : sideBarPosition === Position.LEFT;
 				break;
 		}
 
@@ -300,6 +303,10 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 			position: sideSessionsOnRightPosition ? Position.RIGHT : Position.LEFT,
 			location: viewLocation ?? ViewContainerLocation.AuxiliaryBar,
 		};
+	}
+
+	private isMaximizedInWindowStack(): boolean {
+		return this.layoutService.isAuxiliaryBarMaximized() && !!InWindowStackContext.getValue(this.contextKeyService);
 	}
 
 	private getSessionHoverPosition() {
@@ -358,10 +365,13 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 		}));
 
 		// Layout changes
+		const inWindowStackKeys = new Set([InWindowStackContext.key]);
 		this._register(Event.any(
 			Event.filter(this.configurationService.onDidChangeConfiguration, e => e.affectsConfiguration('workbench.sideBar.location')),
 			this.layoutService.onDidChangePanelPosition,
 			this.layoutService.onDidChangePartVisibility,
+			this.layoutService.onDidChangeAuxiliaryBarMaximized,
+			Event.filter(this.contextKeyService.onDidChangeContext, e => this.layoutService.isAuxiliaryBarMaximized() && e.affectsSome(inWindowStackKeys)),
 			Event.filter(this.viewDescriptorService.onDidChangeContainerLocation, e => e.viewContainer === this.viewDescriptorService.getViewContainerByViewId(this.id))
 		)(() => {
 			this.updateContextKeys();

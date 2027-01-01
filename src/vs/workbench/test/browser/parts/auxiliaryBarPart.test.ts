@@ -29,6 +29,8 @@ import { Registry } from '../../../../platform/registry/common/platform.js';
 import { Extensions as ViewExtensions, IViewContainersRegistry, IViewDescriptor, IViewDescriptorService, IViewsRegistry, ViewContainerLocation } from '../../../common/views.js';
 import { ViewDescriptorService } from '../../../services/views/browser/viewDescriptorService.js';
 import { AuxiliaryBarPart } from '../../../browser/parts/auxiliarybar/auxiliaryBarPart.js';
+import { IWorkbenchLayoutService } from '../../../services/layout/browser/layoutService.js';
+import { InWindowStackContext } from '../../../services/windowStack/common/windowStack.js';
 import { workbenchInstantiationService } from '../workbenchTestServices.js';
 
 import '../../../browser/media/part.css';
@@ -294,5 +296,61 @@ suite('Auxiliary Bar - Auto-hide view container bar', () => {
 			withoutAutoHide: true,
 			several: [true, true, true, false],
 		});
+	});
+
+	test('hides the bar while maximized in a window stack only, as either changes', () => {
+		const parts = store.add(new DisposableStore());
+		const instantiationService = workbenchInstantiationService({}, store);
+		const contextKeyService = store.add(instantiationService.createInstance(ContextKeyService));
+		instantiationService.stub(IContextKeyService, contextKeyService);
+		instantiationService.stub(IViewDescriptorService, store.add(instantiationService.createInstance(ViewDescriptorService)));
+		registerContainerWithView();
+		registerContainerWithView();
+		const inWindowStack = InWindowStackContext.bindTo(contextKeyService);
+		let maximized = false;
+		const onDidChangeMaximized = store.add(new Emitter<boolean>());
+		instantiationService.stub(IWorkbenchLayoutService, 'isAuxiliaryBarMaximized', () => maximized);
+		instantiationService.stub(IWorkbenchLayoutService, 'onDidChangeAuxiliaryBarMaximized', onDidChangeMaximized.event);
+		const part = parts.add(instantiationService.createInstance(AutoHideAuxiliaryBarPart));
+		const container = document.createElement('div');
+		part.create(container);
+		const barRendered = () => !!container.querySelector('.composite-bar-container');
+
+		const normal = barRendered();
+		maximized = true;
+		onDidChangeMaximized.fire(true);
+		const maximizedOutsideWindowStack = barRendered();
+		inWindowStack.set(true);
+		const maximizedInWindowStack = barRendered();
+		maximized = false;
+		onDidChangeMaximized.fire(false);
+		const restoredInWindowStack = barRendered();
+
+		assert.deepStrictEqual({ normal, maximizedOutsideWindowStack, maximizedInWindowStack, restoredInWindowStack }, {
+			normal: true,
+			maximizedOutsideWindowStack: true,
+			maximizedInWindowStack: false,
+			restoredInWindowStack: true,
+		});
+	});
+
+	test('shows the bar of a window that starts maximized outside a window stack', () => {
+		const parts = store.add(new DisposableStore());
+		const instantiationService = workbenchInstantiationService({}, store);
+		const contextKeyService = store.add(instantiationService.createInstance(ContextKeyService));
+		instantiationService.stub(IContextKeyService, contextKeyService);
+		instantiationService.stub(IViewDescriptorService, store.add(instantiationService.createInstance(ViewDescriptorService)));
+		instantiationService.stub(IConfigurationService, new TestConfigurationService({ workbench: { activityBar: { location: 'top' } } }));
+		registerContainerWithView();
+		registerContainerWithView();
+		instantiationService.stub(IWorkbenchLayoutService, 'isAuxiliaryBarMaximized', () => true);
+		const part = parts.add(instantiationService.createInstance(AutoHideAuxiliaryBarPart));
+
+		// The key is bound before the part is created
+		InWindowStackContext.bindTo(contextKeyService);
+		const container = document.createElement('div');
+		part.create(container);
+
+		assert.strictEqual(!!container.querySelector('.composite-bar-container'), true);
 	});
 });
