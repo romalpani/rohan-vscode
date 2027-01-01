@@ -24,6 +24,9 @@ export interface IWindowStackEntry {
 	/** Where what the window shows is, such as the path of its folder. */
 	readonly description?: string;
 
+	/** Whether the window shows no folder or workspace. */
+	readonly empty?: boolean;
+
 	/** Whether this is the window the stack shows. */
 	readonly active: boolean;
 }

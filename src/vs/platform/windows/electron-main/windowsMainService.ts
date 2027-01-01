@@ -2134,7 +2134,7 @@ export class WindowsMainService extends Disposable implements IWindowsMainServic
 			};
 		}
 
-		return { kind: 'editor', label: localize('windowStack.emptyWindow', "Empty Window") };
+		return { kind: 'editor', label: localize('windowStack.emptyWindow', "Empty Window"), empty: true };
 	}
 
 	getWindowStack(windowId: number): IWindowStack | undefined {

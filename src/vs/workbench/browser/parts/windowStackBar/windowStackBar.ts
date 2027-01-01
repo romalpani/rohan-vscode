@@ -19,6 +19,7 @@ import { Disposable, toDisposable } from '../../../../base/common/lifecycle.js';
 import { autorun } from '../../../../base/common/observable.js';
 import { ThemeIcon } from '../../../../base/common/themables.js';
 import { localize } from '../../../../nls.js';
+import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { IContextMenuService } from '../../../../platform/contextview/browser/contextView.js';
 import { IFileDialogService } from '../../../../platform/dialogs/common/dialogs.js';
 import { WorkbenchHoverDelegate } from '../../../../platform/hover/browser/hover.js';
@@ -181,6 +182,7 @@ export class WindowStackBar extends Disposable {
 		@IContextMenuService private readonly contextMenuService: IContextMenuService,
 		@IHostService private readonly hostService: IHostService,
 		@IFileDialogService private readonly fileDialogService: IFileDialogService,
+		@ICommandService private readonly commandService: ICommandService,
 		@IInstantiationService instantiationService: IInstantiationService
 	) {
 		super();
@@ -241,7 +243,7 @@ export class WindowStackBar extends Disposable {
 				actions.push(this.createAction('window', entry, entry.description ? `${entry.label}\n${entry.description}` : entry.label, entry.active, () => this.windowStackService.reveal(entry.windowId)));
 			}
 
-			actions.push(this.createAction('add', undefined, localize('windowStack.add', "Open Another Window..."), false, () => this.showAddMenu()));
+			actions.push(this.createAction('add', undefined, localize('windowStack.add', "Add Workspace..."), false, () => this.showAddMenu()));
 
 			this.actionBar.push(actions);
 		}
@@ -284,7 +286,8 @@ export class WindowStackBar extends Disposable {
 				anchorAxisAlignment: AnchorAxisAlignment.HORIZONTAL,
 				getActions: () => [
 					toAction({ id: 'windowStack.newWindow', label: localize('windowStack.newWindow', "New Window"), run: () => this.hostService.openWindow({ forceReuseWindow: false }) }),
-					toAction({ id: 'windowStack.openFolder', label: localize('windowStack.openFolder', "Open Folder..."), run: () => this.fileDialogService.pickFolderAndOpen({ forceNewWindow: true }) })
+					toAction({ id: 'windowStack.openFolder', label: localize('windowStack.openFolder', "Open Folder..."), run: () => this.fileDialogService.pickFolderAndOpen({ forceNewWindow: true }) }),
+					toAction({ id: 'windowStack.openRecent', label: localize('windowStack.openRecent', "Open Recent..."), run: () => this.commandService.executeCommand('workbench.action.openRecent', { forceNewWindow: true }) })
 				]
 			});
 		}
@@ -299,13 +302,14 @@ export class WindowStackBar extends Disposable {
 		}
 
 		const windowCount = (this.stack?.windows.length ?? 0) + (this.stack?.agents?.inStack ? 1 : 0);
+		const showsWorkspace = item.kind === 'window' && !entry.empty;
 		this.contextMenuService.showContextMenu({
 			getAnchor: () => anchor,
 			anchorAxisAlignment: AnchorAxisAlignment.HORIZONTAL,
 			getActions: () => [
 				toAction({ id: 'windowStack.moveToNewWindow', label: localize('windowStack.moveToNewWindow', "Move into New Window"), enabled: windowCount > 1, run: () => this.windowStackService.moveToNewWindow(entry.windowId) }),
 				new Separator(),
-				toAction({ id: 'windowStack.closeWindow', label: localize('windowStack.closeWindow', "Close Window"), run: () => this.windowStackService.close(entry.windowId) })
+				toAction({ id: 'windowStack.closeWindow', label: showsWorkspace ? localize('windowStack.closeWorkspace', "Close Workspace") : localize('windowStack.closeWindow', "Close Window"), run: () => this.windowStackService.close(entry.windowId) })
 			]
 		});
 	}

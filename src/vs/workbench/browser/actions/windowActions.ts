@@ -46,6 +46,14 @@ interface IRecentlyOpenedPick extends IQuickPickItem {
 	remoteAuthority: string | undefined;
 }
 
+interface IOpenRecentOptions {
+
+	/**
+	 * Whether to open the picked folder or workspace in a new window rather than in this one.
+	 */
+	readonly forceNewWindow?: boolean;
+}
+
 abstract class BaseOpenRecentAction extends Action2 {
 
 	private readonly removeFromRecentlyOpened: IQuickInputButton = {
@@ -88,7 +96,8 @@ abstract class BaseOpenRecentAction extends Action2 {
 
 	protected abstract isQuickNavigate(): boolean;
 
-	override async run(accessor: ServicesAccessor): Promise<void> {
+	override async run(accessor: ServicesAccessor, options?: IOpenRecentOptions): Promise<void> {
+		const forceNewWindow = options?.forceNewWindow === true;
 		const workspacesService = accessor.get(IWorkspacesService);
 		const quickInputService = accessor.get(IQuickInputService);
 		const contextService = accessor.get(IWorkspaceContextService);
@@ -206,6 +215,7 @@ abstract class BaseOpenRecentAction extends Action2 {
 					if (confirmed) {
 						hostService.openWindow(
 							[context.item.openable], {
+							forceNewWindow: forceNewWindow || undefined,
 							remoteAuthority: context.item.remoteAuthority || null // local window if remoteAuthority is not set or can not be deducted from the openable
 						});
 						quickInputService.cancel();
@@ -216,8 +226,8 @@ abstract class BaseOpenRecentAction extends Action2 {
 
 		if (pick) {
 			return hostService.openWindow([pick.openable], {
-				forceNewWindow: keyMods?.ctrlCmd,
-				forceReuseWindow: keyMods?.alt,
+				forceNewWindow: forceNewWindow || keyMods?.ctrlCmd,
+				forceReuseWindow: !forceNewWindow && keyMods?.alt,
 				remoteAuthority: pick.remoteAuthority || null // local window if remoteAuthority is not set or can not be deducted from the openable
 			});
 		}
