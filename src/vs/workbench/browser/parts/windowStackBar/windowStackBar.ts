@@ -16,7 +16,7 @@ import { Emitter } from '../../../../base/common/event.js';
 import { hash } from '../../../../base/common/hash.js';
 import { KeyCode, KeyMod } from '../../../../base/common/keyCodes.js';
 import { Disposable, toDisposable } from '../../../../base/common/lifecycle.js';
-import { autorun } from '../../../../base/common/observable.js';
+import { autorun, IObservable } from '../../../../base/common/observable.js';
 import { ThemeIcon } from '../../../../base/common/themables.js';
 import { localize } from '../../../../nls.js';
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
@@ -76,9 +76,27 @@ export interface IWindowStackBarOptions {
 
 	/** Whether to end the bar with a line that separates it from what follows. */
 	readonly separator: boolean;
+
+	/** A workspace to offer to open into the window stack, after its windows. */
+	readonly suggestion?: IObservable<IWindowStackSuggestion | undefined>;
 }
 
-type WindowStackItemKind = 'agents' | 'window' | 'add';
+/**
+ * A workspace that no window shows, which the bar offers to open into its window stack, such as the workspace of the
+ * Agents window's session.
+ */
+export interface IWindowStackSuggestion {
+
+	/** The name of the workspace, such as the name of its folder. */
+	readonly label: string;
+
+	/** Where the workspace is, such as the path of its folder. */
+	readonly description: string;
+
+	open(): Promise<void>;
+}
+
+type WindowStackItemKind = 'agents' | 'window' | 'suggestion' | 'add';
 
 interface IWindowStackItemDelegate {
 	showContextMenu(item: WindowStackItem, anchor: HTMLElement | { x: number; y: number }): void;
@@ -93,6 +111,7 @@ class WindowStackItem extends BaseActionViewItem {
 		options: IBaseActionViewItemOptions,
 		readonly kind: WindowStackItemKind,
 		readonly entry: IWindowStackEntry | undefined,
+		private readonly suggestion: IWindowStackSuggestion | undefined,
 		private readonly delegate: IWindowStackItemDelegate
 	) {
 		super(undefined, action, options);
@@ -112,12 +131,14 @@ class WindowStackItem extends BaseActionViewItem {
 			tile.classList.add(...ThemeIcon.asClassNameArray(Codicon.add));
 		} else if (this.entry && !this.entry.description) {
 			tile.classList.add(...ThemeIcon.asClassNameArray(Codicon.emptyWindow)); // an empty window, or an untitled workspace
-		} else if (this.entry) {
-			tile.classList.add('window-stack-tile-letters', `color-${getWindowStackColor(this.entry)}`);
-			tile.textContent = getWindowStackInitials(this.entry.label);
+		} else if (this.entry ?? this.suggestion) {
+			const shown = (this.entry ?? this.suggestion)!;
+			tile.classList.add('window-stack-tile-letters', `color-${getWindowStackColor(shown)}`);
+			tile.textContent = getWindowStackInitials(shown.label);
 		}
+		container.classList.toggle('suggestion', this.kind === 'suggestion');
 
-		if (this.kind !== 'add') {
+		if (this.kind === 'agents' || this.kind === 'window') {
 			this._register(addDisposableListener(container, EventType.CONTEXT_MENU, e => {
 				EventHelper.stop(e, true);
 				this.delegate.showContextMenu(this, { x: e.clientX, y: e.clientY });
@@ -208,10 +229,10 @@ export class WindowStackBar extends Disposable {
 		this.dropIndicator = append(this.element, $('.window-stack-bar-drop-indicator'));
 		this.registerDropTarget();
 
-		this._register(autorun(reader => this.render(this.windowStackService.stack.read(reader))));
+		this._register(autorun(reader => this.render(this.windowStackService.stack.read(reader), this.options.suggestion?.read(reader))));
 	}
 
-	private readonly itemsById = new Map<string, { readonly kind: WindowStackItemKind; readonly entry: IWindowStackEntry | undefined }>();
+	private readonly itemsById = new Map<string, { readonly kind: WindowStackItemKind; readonly entry: IWindowStackEntry | undefined; readonly suggestion: IWindowStackSuggestion | undefined }>();
 
 	/**
 	 * Places the bar, which {@link IWindowStackBarOptions.overlay overlays} the window, {@link top} pixels from the top of
@@ -222,12 +243,12 @@ export class WindowStackBar extends Disposable {
 		this.element.classList.toggle('suppressed', !visible);
 	}
 
-	private render(stack: IWindowStack | undefined): void {
+	private render(stack: IWindowStack | undefined, suggestion: IWindowStackSuggestion | undefined): void {
 		this.stack = stack;
 		this.itemsById.clear();
 		this.actionBar.clear();
 
-		const itemCount = stack ? stack.windows.length + 2 : 0;
+		const itemCount = stack ? stack.windows.length + (suggestion ? 3 : 2) : 0;
 		const height = stack ? PADDING_TOP + itemCount * (ITEM_SIZE + ITEM_GAP) + (this.options.separator ? SEPARATOR_HEIGHT : 0) : 0;
 		this.element.style.height = `${height}px`;
 		this.element.classList.toggle('hidden', !stack);
@@ -243,6 +264,10 @@ export class WindowStackBar extends Disposable {
 				actions.push(this.createAction('window', entry, entry.description ? `${entry.label}\n${entry.description}` : entry.label, entry.active, () => this.windowStackService.reveal(entry.windowId)));
 			}
 
+			if (suggestion) {
+				actions.push(this.createAction('suggestion', undefined, localize('windowStack.openSuggestion', "Open {0}\n{1}", suggestion.label, suggestion.description), false, () => suggestion.open(), suggestion));
+			}
+
 			actions.push(this.createAction('add', undefined, localize('windowStack.add', "Add Workspace..."), false, () => this.showAddMenu()));
 
 			this.actionBar.push(actions);
@@ -254,9 +279,9 @@ export class WindowStackBar extends Disposable {
 		}
 	}
 
-	private createAction(kind: WindowStackItemKind, entry: IWindowStackEntry | undefined, tooltip: string, checked: boolean, run: () => Promise<void>): IAction {
+	private createAction(kind: WindowStackItemKind, entry: IWindowStackEntry | undefined, tooltip: string, checked: boolean, run: () => Promise<void>, suggestion?: IWindowStackSuggestion): IAction {
 		const id = `windowStack.${kind}.${entry?.windowId ?? ''}`;
-		this.itemsById.set(id, { kind, entry });
+		this.itemsById.set(id, { kind, entry, suggestion });
 
 		return toAction({ id, label: tooltip.split('\n')[0], tooltip, checked, run });
 	}
@@ -270,7 +295,7 @@ export class WindowStackBar extends Disposable {
 		// Only windows of the stack move, including the Agents window while it is in the stack
 		const draggable = item.kind === 'window' || (item.kind === 'agents' && !!item.entry && !!this.stack?.agents?.inStack);
 
-		return new WindowStackItem(action, { ...options, draggable }, item.kind, item.entry, {
+		return new WindowStackItem(action, { ...options, draggable }, item.kind, item.entry, item.suggestion, {
 			showContextMenu: (item, anchor) => this.showContextMenu(item, anchor),
 			onDragStart: (item, e) => this.onDragStart(item, e),
 			onDragEnd: (item, e) => this.onDragEnd(item, e)

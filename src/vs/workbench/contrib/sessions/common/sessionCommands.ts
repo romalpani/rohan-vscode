@@ -151,6 +151,9 @@ export const MOVE_CHAT_TO_NEXT_GROUP_COMMAND_ID = 'sessions.moveChatToNextGroup'
 
 export const DETACH_CHAT_COMMAND_ID = 'sessions.detachChat';
 
+/** Opens the workspace of a session in an editor window, with the session. Registered in `vscodeActions.ts`. */
+export const OPEN_SESSION_IN_VSCODE_COMMAND_ID = 'agents.openSessionInVSCode';
+
 /** Opens or focuses a regular editor window. Registered in `vscodeActions.ts`. */
 export const OPEN_VSCODE_WINDOW_COMMAND_ID = 'agents.openVSCodeWindow';
 

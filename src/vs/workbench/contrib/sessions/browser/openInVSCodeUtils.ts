@@ -14,6 +14,7 @@ import { INotificationService } from '../../../../platform/notification/common/n
 import { ISessionsProvidersService } from './sessionsProvidersService.js';
 import { isAgentHostProvider, LOCAL_AGENT_HOST_PROVIDER_ID, REMOTE_AGENT_HOST_PROVIDER_PREFIX } from '../common/agentHostSessionsProvider.js';
 import { URI } from '../../../../base/common/uri.js';
+import { extUriBiasedIgnorePathCase } from '../../../../base/common/resources.js';
 import { AGENT_HOST_SCHEME, fromAgentHostUri, LOCAL_AGENT_HOST_AUTHORITY } from '../../../../platform/agentHost/common/agentHostUri.js';
 import { Schemas } from '../../../../base/common/network.js';
 import { ISessionsProvider } from '../common/sessionsProvider.js';
@@ -25,6 +26,7 @@ import { IProgressService, ProgressLocation } from '../../../../platform/progres
 import { toErrorMessage } from '../../../../base/common/errorMessage.js';
 import { canRequestAgentHostDevTunnelSignIn, getAgentHostDevTunnelErrorReason } from '../../../../platform/agentHost/common/meta/agentHostDevTunnelMeta.js';
 import { ProtocolError } from '../../../../platform/agentHost/common/state/sessionProtocol.js';
+import { ISessionFolder } from '../../../services/sessions/common/session.js';
 
 export { resolveRemoteAgentHostEntryAuthority, sshAuthorityString };
 
@@ -73,6 +75,18 @@ function getRemoteAgentHostEntry(
 		return undefined;
 	}
 	return remoteAgentHostService.getEntryByAddress(provider.remoteAddress);
+}
+
+/**
+ * The folder of a session folder to open in an editor window. In a window stack (see `window.stackWindows`) a window
+ * shows a workspace with all of its sessions, so a session in a worktree opens the repository of the worktree. A session
+ * in a folder within its repository opens that folder.
+ */
+export function getSessionFolderToOpen(folder: ISessionFolder, inWindowStack: boolean): URI {
+	const inWorktree = !!folder.gitRepository?.workTreeUri
+		&& folder.root.scheme === folder.workingDirectory.scheme
+		&& !extUriBiasedIgnorePathCase.isEqualOrParent(folder.workingDirectory, folder.root);
+	return inWindowStack && inWorktree ? folder.root : folder.workingDirectory;
 }
 
 /** Resolves an Agent Host folder for the Editor window, or returns undefined when no remote resolver supports it. */

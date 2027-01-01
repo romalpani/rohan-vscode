@@ -97,6 +97,18 @@
 	opacity: 1;
 }
 
+/* A workspace that no window shows yet: an outline of its tile */
+.monaco-workbench .window-stack-bar .window-stack-item.suggestion .window-stack-tile.window-stack-tile-letters {
+	box-sizing: border-box;
+	border: 1px dashed currentColor;
+	background-color: transparent;
+	opacity: 0.6;
+}
+
+.monaco-workbench .window-stack-bar .window-stack-item.suggestion:hover .window-stack-tile.window-stack-tile-letters {
+	opacity: 1;
+}
+
 .monaco-workbench .window-stack-bar .window-stack-tile.color-blue {
 	color: var(--vscode-charts-blue);
 	background-color: color-mix(in srgb, var(--vscode-charts-blue) 20%, transparent);

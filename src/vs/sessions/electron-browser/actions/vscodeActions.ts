@@ -34,7 +34,7 @@ import { OpenInVSCodeTitleBarWidget } from '../../browser/widget/openInVSCodeWid
 import { IActionViewItemService } from '../../../platform/actions/browser/actionViewItemService.js';
 import { IInstantiationService } from '../../../platform/instantiation/common/instantiation.js';
 import { Disposable } from '../../../base/common/lifecycle.js';
-import { getEditorWindowSessionResource, IGitHubEnvironmentTunnelAuthorityServices, notifyEditorWindowSessionUnsupported, resolveGitHubEnvironmentTunnelAuthority, resolveRemoteAuthority, resolveRemoteFolderUri } from '../../../workbench/contrib/sessions/browser/openInVSCodeUtils.js';
+import { getEditorWindowSessionResource, getSessionFolderToOpen, IGitHubEnvironmentTunnelAuthorityServices, notifyEditorWindowSessionUnsupported, resolveGitHubEnvironmentTunnelAuthority, resolveRemoteAuthority, resolveRemoteFolderUri } from '../../../workbench/contrib/sessions/browser/openInVSCodeUtils.js';
 import { AGENT_HOST_SCHEME, fromAgentHostUri } from '../../../platform/agentHost/common/agentHostUri.js';
 import { IGitHubEnvironmentDevTunnelService } from '../../../platform/agentHost/common/missionControlEnvironment.js';
 import { IDialogService } from '../../../platform/dialogs/common/dialogs.js';
@@ -42,14 +42,15 @@ import { IProgressService } from '../../../platform/progress/common/progress.js'
 import { INativeHostService } from '../../../platform/native/common/native.js';
 import { IFolderToOpen, IOpenedMainWindow } from '../../../platform/window/common/window.js';
 import { ILabelService, Verbosity } from '../../../platform/label/common/label.js';
-import { OPEN_VSCODE_WINDOW_COMMAND_ID, RETURN_TO_VSCODE_EDITOR_COMMAND_ID, SHOULD_SHOW_RETURN_TO_VSCODE_EDITOR_COMMAND_ID } from '../../../workbench/contrib/sessions/common/sessionCommands.js';
+import { OPEN_SESSION_IN_VSCODE_COMMAND_ID, OPEN_VSCODE_WINDOW_COMMAND_ID, RETURN_TO_VSCODE_EDITOR_COMMAND_ID, SHOULD_SHOW_RETURN_TO_VSCODE_EDITOR_COMMAND_ID } from '../../../workbench/contrib/sessions/common/sessionCommands.js';
 import { IChat, ISession, ISessionWorkspaceConfig, isSessionCreated } from '../../../workbench/services/sessions/common/session.js';
 import { IResolvedSessionWorkspaceFile, ISessionWorkspacesService } from '../../../workbench/services/sessions/common/sessionWorkspaces.js';
 import { extUriBiasedIgnorePathCase } from '../../../base/common/resources.js';
 import { isWorkspaceIdentifier } from '../../../platform/workspace/common/workspace.js';
+import { IWindowStackService } from '../../../workbench/services/windowStack/common/windowStack.js';
 
 export class OpenSessionInVSCodeAction extends Action2 {
-	static readonly ID = 'agents.openSessionInVSCode';
+	static readonly ID = OPEN_SESSION_IN_VSCODE_COMMAND_ID;
 
 	constructor() {
 		super({
@@ -89,6 +90,7 @@ export async function openSessionInVSCode(accessor: ServicesAccessor, session: I
 	const notificationService = accessor.get(INotificationService);
 	const labelService = accessor.get(ILabelService);
 	const sessionWorkspacesService = accessor.get(ISessionWorkspacesService);
+	const inWindowStack = !!accessor.get(IWindowStackService).stack.get();
 	const tunnelAuthorityServices: IGitHubEnvironmentTunnelAuthorityServices = {
 		sessionsProvidersService,
 		devTunnelService: accessor.get(IGitHubEnvironmentDevTunnelService),
@@ -107,8 +109,9 @@ export async function openSessionInVSCode(accessor: ServicesAccessor, session: I
 	const foldersToOpen: IFolderToOpen[] = [];
 	let tunnelAuthority: string | undefined;
 	for (const folder of folders) {
-		let folderUri = resolveRemoteFolderUri(folder.workingDirectory, session.providerId, sessionsProvidersService, remoteAgentHostService);
-		if (!folderUri && folder.workingDirectory.scheme === AGENT_HOST_SCHEME) {
+		const folderToOpen = getSessionFolderToOpen(folder, inWindowStack);
+		let folderUri = resolveRemoteFolderUri(folderToOpen, session.providerId, sessionsProvidersService, remoteAgentHostService);
+		if (!folderUri && folderToOpen.scheme === AGENT_HOST_SCHEME) {
 			// Editor windows can't connect through a GitHub environment, but they can through a Dev Tunnel of its computer.
 			tunnelAuthority ??= await resolveGitHubEnvironmentTunnelAuthority(session.providerId, tunnelAuthorityServices);
 			if (tunnelAuthority === 'canceled') {
@@ -116,7 +119,7 @@ export async function openSessionInVSCode(accessor: ServicesAccessor, session: I
 			}
 			if (tunnelAuthority !== 'unavailable') {
 				// eslint-disable-next-line local/code-agent-host-uri-mapping -- opens a wrapped host folder through the Dev Tunnel's remote authority
-				folderUri = fromAgentHostUri(folder.workingDirectory).with({ scheme: Schemas.vscodeRemote, authority: tunnelAuthority });
+				folderUri = fromAgentHostUri(folderToOpen).with({ scheme: Schemas.vscodeRemote, authority: tunnelAuthority });
 			}
 		}
 		if (!folderUri) {
@@ -124,7 +127,7 @@ export async function openSessionInVSCode(accessor: ServicesAccessor, session: I
 		}
 		foldersToOpen.push({
 			folderUri,
-			label: folderUri.scheme === Schemas.vscodeRemote ? labelService.getWorkspaceLabel(folder.workingDirectory, { verbose: Verbosity.LONG }) : undefined,
+			label: folderUri.scheme === Schemas.vscodeRemote ? labelService.getWorkspaceLabel(folderToOpen, { verbose: Verbosity.LONG }) : undefined,
 		});
 	}
 

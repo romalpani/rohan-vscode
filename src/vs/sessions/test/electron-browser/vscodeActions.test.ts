@@ -11,11 +11,12 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../base/test/comm
 import { INativeHostService } from '../../../platform/native/common/native.js';
 import { IOpenedMainWindow, IOpenEmptyWindowOptions, IOpenWindowOptions, IWindowOpenable, isFolderToOpen, isWorkspaceToOpen } from '../../../platform/window/common/window.js';
 import { constObservable } from '../../../base/common/observable.js';
+import { IWindowStackService } from '../../../workbench/services/windowStack/common/windowStack.js';
 import { isEqual } from '../../../base/common/resources.js';
 import { hasKey } from '../../../base/common/types.js';
 import { URI } from '../../../base/common/uri.js';
 import { getChatSessionToOpenInEditor, openSessionInVSCode, returnToVSCodeEditor, shouldShowReturnToVSCodeEditor } from '../../electron-browser/actions/vscodeActions.js';
-import { IChat, ISession, ISessionFolder, SessionStatus } from '../../../workbench/services/sessions/common/session.js';
+import { IChat, ISession, ISessionFolder, ISessionGitRepository, SessionStatus } from '../../../workbench/services/sessions/common/session.js';
 import { IRecentSessionWorkspace, ISessionWorkspacesService } from '../../../workbench/services/sessions/common/sessionWorkspaces.js';
 import { TestSessionWorkspacesService } from '../../../workbench/contrib/sessions/test/browser/testSessionWorkspacesService.js';
 import { ISessionsProvidersService } from '../../../workbench/contrib/sessions/browser/sessionsProvidersService.js';
@@ -61,6 +62,7 @@ suite('VS Code Actions', () => {
 		instantiationService.stub(ITunnelAgentHostService, upcastPartial<ITunnelAgentHostService>({ getSelectedServerType: () => undefined }));
 		instantiationService.stub(ISessionWorkspacesService, new TestSessionWorkspacesService());
 		instantiationService.stub(IGitHubEnvironmentDevTunnelService, new NullGitHubEnvironmentDevTunnelService());
+		instantiationService.stub(IWindowStackService, upcastPartial<IWindowStackService>({ stack: constObservable(undefined) }));
 		notifications = [];
 		instantiationService.stub(INotificationService, upcastPartial<INotificationService>({ info: message => { notifications.push(String(message)); } }));
 	});
@@ -217,6 +219,46 @@ suite('VS Code Actions', () => {
 			'workspace file has a folder that was not read': folders('/work/alpha', '/work/beta'),
 			'workspace no longer known': folders('/work/alpha', '/work/beta'),
 			'worktree': folders('/work/alpha.worktrees/session', '/work/beta'),
+		});
+	});
+
+	test('opens the repository of a worktree session in a window stack, else the worktree', async () => {
+		const opened: string[] = [];
+		instantiationService.stub(INativeHostService, new class extends mock<INativeHostService>() {
+			override async getWindows(): Promise<IOpenedMainWindow[]> {
+				return [];
+			}
+			override async openWindow(toOpen?: IOpenEmptyWindowOptions | IWindowOpenable[]): Promise<void> {
+				opened.push(...(Array.isArray(toOpen) ? toOpen.filter(isFolderToOpen).map(openable => openable.folderUri.path) : []));
+			}
+		}());
+		const repository = URI.file('/work/repo');
+		const worktree = URI.file('/work/repo.worktrees/session');
+		const session = createSession('session', true, [repository]);
+		const open = async (folder: ISessionFolder, inWindowStack: boolean) => {
+			instantiationService.stub(IWindowStackService, upcastPartial<IWindowStackService>({ stack: constObservable(inWindowStack ? { windows: [], agents: undefined } : undefined) }));
+			const chat = upcastPartial<IChat>({
+				resource: URI.parse('test:/chat'),
+				workspace: constObservable({ ...session.mainChat.get().workspace.get()!, folders: [folder] }),
+			});
+			await instantiationService.invokeFunction(openSessionInVSCode, session, chat);
+			return opened.pop();
+		};
+		const inWorktree: ISessionFolder = { root: repository, workingDirectory: worktree, name: 'repo', description: undefined, gitRepository: upcastPartial<ISessionGitRepository>({ uri: repository, workTreeUri: worktree }) };
+		const inRepository: ISessionFolder = { root: repository, workingDirectory: repository, name: 'repo', description: undefined };
+		const subfolder = URI.file('/work/repo/packages/app');
+		const inSubfolder: ISessionFolder = { root: repository, workingDirectory: subfolder, name: 'repo', description: undefined, gitRepository: upcastPartial<ISessionGitRepository>({ uri: repository, workTreeUri: subfolder }) };
+
+		assert.deepStrictEqual({
+			worktreeInWindowStack: await open(inWorktree, true),
+			worktree: await open(inWorktree, false),
+			repositoryInWindowStack: await open(inRepository, true),
+			subfolderInWindowStack: await open(inSubfolder, true),
+		}, {
+			worktreeInWindowStack: '/work/repo',
+			worktree: '/work/repo.worktrees/session',
+			repositoryInWindowStack: '/work/repo',
+			subfolderInWindowStack: '/work/repo/packages/app',
 		});
 	});
 
