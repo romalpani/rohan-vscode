@@ -83,6 +83,12 @@ export interface IWindowsMainService {
 	/** Moves the window into the window stack of {@link targetWindowId}, before the window of its bar at {@link index}. */
 	moveToWindowStack(windowId: number, targetWindowId: number, index?: number): void;
 
+	/**
+	 * Moves every window that can share a window on screen into the window stack of {@link windowId}, which keeps showing.
+	 * Returns how many windows could not, such as extension development windows and minimized windows.
+	 */
+	combineWindowStacks(windowId: number): number;
+
 	//#endregion
 }
 

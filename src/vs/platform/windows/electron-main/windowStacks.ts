@@ -228,10 +228,11 @@ export class WindowStacks<W extends { readonly id: number }> extends Disposable 
 	}
 
 	/**
-	 * Puts all windows into one stack, showing {@link active}, as when stacking is turned on.
+	 * Puts all windows into one stack, showing {@link active}, as when stacking is turned on or windows combine.
 	 */
 	stackAll(windows: readonly W[], active: W): void {
 		const stack = this.stacks.get(active.id) ?? this.createStack();
+		const vacated = new Map<IStack<W>, IWindowStackFrame>();
 		for (const window of [active, ...windows.filter(window => window !== active)]) {
 			const current = this.stacks.get(window.id);
 			if (current === stack) {
@@ -239,11 +240,22 @@ export class WindowStacks<W extends { readonly id: number }> extends Disposable 
 			}
 
 			if (current) {
-				this.detach(current, window, this.host.getFrame(current.active ?? window));
+				if (current.active === window) {
+					vacated.set(current, this.host.getFrame(window));
+				}
+				this.takeOut(current, window);
 			}
 
 			stack.windows.push(window);
 			this.stacks.set(window.id, stack);
+		}
+
+		// Only once every window moved, so that no window shows in the stack it is about to leave
+		for (const [vacatedStack, frame] of vacated) {
+			const next = vacatedStack.recent[0];
+			if (next) {
+				this.activate(vacatedStack, next, true, false, frame);
+			}
 		}
 
 		if (stack.active !== active) {
@@ -335,17 +347,25 @@ export class WindowStacks<W extends { readonly id: number }> extends Disposable 
 	 * Takes the window out of its stack, showing the window that showed before it in {@link frame} if it showed.
 	 */
 	private detach(stack: IStack<W>, window: W, frame: IWindowStackFrame): void {
+		const showed = stack.active === window;
+		this.takeOut(stack, window);
+
+		const next = stack.recent[0];
+		if (showed && next) {
+			this.activate(stack, next, true, false, frame);
+		}
+	}
+
+	/**
+	 * Takes the window out of its stack, which then shows no window if the window showed.
+	 */
+	private takeOut(stack: IStack<W>, window: W): void {
 		this.stacks.delete(window.id);
 		stack.windows.splice(stack.windows.indexOf(window), 1);
 		stack.recent.splice(stack.recent.indexOf(window), 1);
 
 		if (stack.active === window) {
 			stack.active = undefined;
-
-			const next = stack.recent[0];
-			if (next) {
-				this.activate(stack, next, true, false, frame);
-			}
 		}
 	}
 

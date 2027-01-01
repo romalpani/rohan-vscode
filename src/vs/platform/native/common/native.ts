@@ -433,6 +433,12 @@ export interface ICommonNativeHostService {
 	/** Moves the window into the window stack of this window, before the window of its bar at {@link index}, and shows it. */
 	moveWindowToStack(windowId: number, index?: number): Promise<void>;
 
+	/**
+	 * Moves every window that can share a window on screen into the window stack of this window, which keeps showing.
+	 * Returns how many windows could not, such as extension development windows and minimized windows.
+	 */
+	combineWindowStacks(): Promise<number>;
+
 	// Dialogs
 	showMessageBox(options: MessageBoxOptions & INativeHostOptions): Promise<MessageBoxReturnValue>;
 	showSaveDialog(options: SaveDialogOptions & INativeHostOptions): Promise<SaveDialogReturnValue>;

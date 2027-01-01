@@ -65,6 +65,10 @@ export class NativeWindowStackService extends Disposable implements IWindowStack
 		await this.nativeHostService.moveWindowToStack(windowId, index);
 	}
 
+	combine(): Promise<number> {
+		return this.nativeHostService.combineWindowStacks();
+	}
+
 	async close(windowId: number): Promise<void> {
 		await this.nativeHostService.revealWindowInStack(windowId);
 		await this.nativeHostService.closeWindow({ targetWindowId: windowId });

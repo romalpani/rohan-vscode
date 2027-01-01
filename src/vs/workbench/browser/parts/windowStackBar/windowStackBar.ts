@@ -312,7 +312,9 @@ export class WindowStackBar extends Disposable {
 				getActions: () => [
 					toAction({ id: 'windowStack.newWindow', label: localize('windowStack.newWindow', "New Window"), run: () => this.hostService.openWindow({ forceReuseWindow: false }) }),
 					toAction({ id: 'windowStack.openFolder', label: localize('windowStack.openFolder', "Open Folder..."), run: () => this.fileDialogService.pickFolderAndOpen({ forceNewWindow: true }) }),
-					toAction({ id: 'windowStack.openRecent', label: localize('windowStack.openRecent', "Open Recent..."), run: () => this.commandService.executeCommand('workbench.action.openRecent', { forceNewWindow: true }) })
+					toAction({ id: 'windowStack.openRecent', label: localize('windowStack.openRecent', "Open Recent..."), run: () => this.commandService.executeCommand('workbench.action.openRecent', { forceNewWindow: true }) }),
+					new Separator(),
+					toAction({ id: 'windowStack.combineAllWindows', label: localize('windowStack.combineAllWindows', "Combine All Windows"), run: () => this.commandService.executeCommand('workbench.action.combineAllWindows') })
 				]
 			});
 		}

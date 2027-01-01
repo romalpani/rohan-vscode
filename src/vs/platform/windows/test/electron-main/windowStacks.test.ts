@@ -50,6 +50,7 @@ suite('WindowStacks', () => {
 	const a: ITestWindow = { id: 2 };
 	const b: ITestWindow = { id: 3 };
 	const c: ITestWindow = { id: 4 };
+	const d: ITestWindow = { id: 5 };
 
 	function createStacks(): { stacks: WindowStacks<ITestWindow>; host: TestHost } {
 		const host = new TestHost();
@@ -161,6 +162,23 @@ suite('WindowStacks', () => {
 		stacks.moveToStack(c, a, 0);
 
 		assert.deepStrictEqual({ stack: describeStack(stacks, a), log: host.log }, { stack: 'no agents | w4* w2 w3', log: [] });
+	});
+
+	test('combining stacks moves every window into the stack that shows, without showing the windows that move', () => {
+		const { stacks, host } = createStacks();
+
+		stacks.add(a, undefined);
+		stacks.add(b, a);
+		stacks.add(c, undefined);
+		stacks.add(d, c);
+		host.log.length = 0;
+
+		stacks.stackAll([a, b, c, d], b);
+
+		assert.deepStrictEqual({ stack: describeStack(stacks, b), log: host.log }, {
+			stack: 'no agents | w2 w3* w4 w5',
+			log: ['hide 2', 'hide 4', 'hide 5']
+		});
 	});
 
 	test('turning stacks off shows every window apart from the others', () => {

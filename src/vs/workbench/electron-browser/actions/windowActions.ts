@@ -32,6 +32,8 @@ import { IOpenedAuxiliaryWindow, IOpenedMainWindow, isOpenedAuxiliaryWindow } fr
 import { IsAuxiliaryWindowContext, IsWindowAlwaysOnTopContext } from '../../common/contextkeys.js';
 import { mainWindow } from '../../../base/browser/window.js';
 import { ContextKeyExpr } from '../../../platform/contextkey/common/contextkey.js';
+import { INotificationService } from '../../../platform/notification/common/notification.js';
+import { InWindowStackContext, IWindowStackService } from '../../services/windowStack/common/windowStack.js';
 
 export class CloseWindowAction extends Action2 {
 
@@ -88,6 +90,33 @@ export class CloseOtherWindowsAction extends Action2 {
 			if (window.id !== currentWindowId) {
 				nativeHostService.closeWindow({ targetWindowId: window.id });
 			}
+		}
+	}
+}
+
+export class CombineAllWindowsAction extends Action2 {
+
+	static readonly ID = 'workbench.action.combineAllWindows';
+
+	constructor() {
+		super({
+			id: CombineAllWindowsAction.ID,
+			title: localize2('combineAllWindows', "Combine All Windows"),
+			category: Categories.View,
+			f1: true,
+			precondition: InWindowStackContext
+		});
+	}
+
+	override async run(accessor: ServicesAccessor): Promise<void> {
+		const windowStackService = accessor.get(IWindowStackService);
+		const notificationService = accessor.get(INotificationService);
+
+		const skipped = await windowStackService.combine();
+		if (skipped > 0) {
+			notificationService.info(skipped === 1
+				? localize('combineAllWindows.skippedOne', "1 window stays on its own: extension development and minimized windows can't share this window.")
+				: localize('combineAllWindows.skipped', "{0} windows stay on their own: extension development and minimized windows can't share this window.", skipped));
 		}
 	}
 }

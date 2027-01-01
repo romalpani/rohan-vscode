@@ -632,6 +632,10 @@ export class NativeHostMainService extends Disposable implements INativeHostMain
 		}
 	}
 
+	async combineWindowStacks(windowId: number | undefined): Promise<number> {
+		return typeof windowId === 'number' ? this.windowsMainService.combineWindowStacks(windowId) : 0;
+	}
+
 	async setMinimumSize(windowId: number | undefined, width: number | undefined, height: number | undefined): Promise<void> {
 		const window = this.codeWindowById(windowId);
 		if (window?.win) {

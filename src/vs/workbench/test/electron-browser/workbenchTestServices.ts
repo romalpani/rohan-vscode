@@ -147,6 +147,7 @@ export class TestNativeHostService implements INativeHostService {
 	async revealWindowInStack(windowId: number): Promise<void> { }
 	async moveWindowToNewStack(windowId: number, position?: IPoint): Promise<void> { }
 	async moveWindowToStack(windowId: number, index?: number): Promise<void> { }
+	async combineWindowStacks(): Promise<number> { return 0; }
 	async showMessageBox(options: Electron.MessageBoxOptions): Promise<Electron.MessageBoxReturnValue> { throw new Error('Method not implemented.'); }
 	async showSaveDialog(options: Electron.SaveDialogOptions): Promise<Electron.SaveDialogReturnValue> { throw new Error('Method not implemented.'); }
 	async showOpenDialog(options: Electron.OpenDialogOptions): Promise<Electron.OpenDialogReturnValue> { throw new Error('Method not implemented.'); }

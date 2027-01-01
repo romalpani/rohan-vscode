@@ -2169,6 +2169,20 @@ export class WindowsMainService extends Disposable implements IWindowsMainServic
 		}
 	}
 
+	combineWindowStacks(windowId: number): number {
+		const target = this.getWindowById(windowId);
+		if (!target || !this.windowStacks.isStacked(target)) {
+			return 0;
+		}
+
+		// Windows of other stacks are hidden, and some platforms make them invisible, but could always share a window
+		const windows = this.getWindows();
+		const stackable = windows.filter(window => this.windowStacks.isStacked(window) || this.isStackableWindow(window));
+		this.windowStacks.stackAll(stackable, target);
+
+		return windows.length - stackable.length;
+	}
+
 	//#endregion
 }
 

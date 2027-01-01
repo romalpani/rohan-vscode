@@ -38,6 +38,12 @@ export interface IWindowStackService {
 	/** Moves a window, from this or another stack, before the window of the bar at {@link index}, and shows it. */
 	moveHere(windowId: number, index?: number): Promise<void>;
 
+	/**
+	 * Moves every window that can share a window on screen into this stack, which keeps showing this window. Returns how
+	 * many windows could not, such as extension development windows and minimized windows.
+	 */
+	combine(): Promise<number>;
+
 	/** Closes the window of the stack, after showing it so that it can ask about unsaved changes. */
 	close(windowId: number): Promise<void>;
 }
