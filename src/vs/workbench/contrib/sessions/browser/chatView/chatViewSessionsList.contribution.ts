@@ -25,7 +25,7 @@ import { AgentSessionsViewerOrientation, AgentSessionsViewerPosition } from '../
 import { HideAgentSessionsSidebar, ShowAgentSessionsSidebar } from '../../../chat/browser/agentSessions/agentSessionsActions.js';
 import { ChatViewId } from '../../../chat/browser/chat.js';
 import { IChatViewHostService } from '../../../chat/browser/chatViewHost.js';
-import { ChatContextKeys } from '../../../chat/common/actions/chatContextKeys.js';
+import { ChatContextKeyExprs, ChatContextKeys } from '../../../chat/common/actions/chatContextKeys.js';
 import { ChatConfiguration } from '../../../chat/common/constants.js';
 import { ISessionsManagementService } from '../../common/sessionsManagement.js';
 import { registerAgentsViewNewSessionActions } from '../agentsView/agentsChatPartActions.js';
@@ -216,7 +216,7 @@ class ChatViewSessionsListFeature extends Disposable {
  */
 function registerSessionsSidebarToggle(): IDisposable {
 	const store = new DisposableStore();
-	const inChatView = ContextKeyExpr.and(ContextKeyExpr.equals('view', ChatViewId), ChatViewSessionsOnlyContext.negate());
+	const inChatView = ContextKeyExpr.and(ContextKeyExpr.equals('view', ChatViewId), ChatViewSessionsOnlyContext.negate(), ChatContextKeyExprs.expandedWorkspaceChat.negate());
 	const items: { readonly command: { readonly id: string; readonly title: ILocalizedString }; readonly icon: ThemeIcon; readonly orientation: AgentSessionsViewerOrientation; readonly position: AgentSessionsViewerPosition }[] = [
 		{ command: { id: ShowAgentSessionsSidebar.ID, title: ShowAgentSessionsSidebar.TITLE }, icon: Codicon.layoutSidebarRightOff, orientation: AgentSessionsViewerOrientation.Stacked, position: AgentSessionsViewerPosition.Right },
 		{ command: { id: ShowAgentSessionsSidebar.ID, title: ShowAgentSessionsSidebar.TITLE }, icon: Codicon.layoutSidebarLeftOff, orientation: AgentSessionsViewerOrientation.Stacked, position: AgentSessionsViewerPosition.Left },
@@ -234,7 +234,7 @@ function registerSessionsSidebarToggle(): IDisposable {
 			command: { ...item.command, icon: item.icon },
 			group: 'navigation',
 			order: 100,
-			when: ContextKeyExpr.and(ChatViewSessionsListTitleContext, ChatViewSessionsOnlyContext.negate(), ChatContextKeys.agentSessionsViewerOrientation.isEqualTo(item.orientation), ChatContextKeys.agentSessionsViewerPosition.isEqualTo(item.position)),
+			when: ContextKeyExpr.and(ChatViewSessionsListTitleContext, ChatViewSessionsOnlyContext.negate(), ChatContextKeyExprs.expandedWorkspaceChat.negate(), ChatContextKeys.agentSessionsViewerOrientation.isEqualTo(item.orientation), ChatContextKeys.agentSessionsViewerPosition.isEqualTo(item.position)),
 		}));
 	}
 	return store;

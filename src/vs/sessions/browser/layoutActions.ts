@@ -19,7 +19,8 @@ import { registerIcon } from '../../platform/theme/common/iconRegistry.js';
 import { CONTEXT_ACCESSIBILITY_MODE_ENABLED } from '../../platform/accessibility/common/accessibility.js';
 import { TogglePanelAction } from '../../workbench/browser/parts/panel/panelActions.js';
 import { LayoutDensityMenu } from '../../workbench/browser/actions/layoutDensityActions.js';
-import { IsAuxiliaryWindowContext, IsWindowAlwaysOnTopContext, LayoutModeContext, PanelVisibleContext, SideBarVisibleContext } from '../../workbench/common/contextkeys.js';
+import { AuxiliaryBarVisibleContext, IsAuxiliaryWindowContext, IsWindowAlwaysOnTopContext, LayoutModeContext, MainEditorAreaVisibleContext, PanelVisibleContext, SideBarVisibleContext } from '../../workbench/common/contextkeys.js';
+import { InWindowStackContext } from '../../workbench/services/windowStack/common/windowStack.js';
 import { IWorkbenchLayoutService, Parts } from '../../workbench/services/layout/browser/layoutService.js';
 import { SessionsWelcomeVisibleContext, DesktopLayoutContext, IsPhoneLayoutContext, SessionActivityBarSizeContext } from '../../workbench/contrib/sessions/common/contextkeys.js';
 import { MenuActivityBarSize } from '../../workbench/browser/parts/activitybar/menuActivityBar.js';
@@ -28,6 +29,7 @@ import { IStorageService } from '../../platform/storage/common/storage.js';
 import { CustomViewAllowsPanelContext, CustomViewVisibleContext, SessionActivityBarLayoutActionsContext } from '../common/agentsWindowContextKeys.js';
 import { IConfigurationService } from '../../platform/configuration/common/configuration.js';
 import { SESSION_ACTIVITY_BAR_FIXED_COLUMN_SETTING, SESSION_ACTIVITY_BAR_LAYOUT_ACTIONS_SETTING, SESSION_ACTIVITY_BAR_SETTING, SESSIONS_FLOATING_DETAILS_SETTING, SESSIONS_DETAILS_POSITION_SETTING } from '../../workbench/contrib/sessions/common/sessionConfig.js';
+import { TOGGLE_SIDE_PANEL_COMMAND_ID } from '../../workbench/contrib/sessions/common/sessionCommands.js';
 
 MenuRegistry.appendMenuItem(MenuId.MenubarAppearanceMenu, {
 	title: localize('detailsPosition', "Details Position"),
@@ -280,6 +282,7 @@ for (const [size, order, title] of [
 const panelCloseIcon = registerIcon('agent-panel-close', Codicon.close, localize('agentPanelCloseIcon', "Icon to close the panel."));
 const sidebarToggleClosedIcon = registerIcon('agent-sidebar-toggle-closed', Codicon.layoutSidebarLeftOff, localize('agentSidebarToggleClosedIcon', "Icon for the sessions sidebar when closed."));
 const sidebarToggleOpenIcon = registerIcon('agent-sidebar-toggle-open', Codicon.layoutSidebarLeft, localize('agentSidebarToggleOpenIcon', "Icon for the sessions sidebar when open."));
+const stackedLayoutControls = ContextKeyExpr.and(InWindowStackContext, IsAuxiliaryWindowContext.toNegated(), SessionsWelcomeVisibleContext.toNegated(), IsPhoneLayoutContext.negate());
 
 class ToggleSidebarVisibilityAction extends Action2 {
 
@@ -314,7 +317,13 @@ class ToggleSidebarVisibilityAction extends Action2 {
 					id: AgentsWindowMenus.TitleBarLeftLayout,
 					group: 'navigation',
 					order: 0,
-					when: ContextKeyExpr.and(IsAuxiliaryWindowContext.toNegated(), SessionsWelcomeVisibleContext.toNegated())
+					when: ContextKeyExpr.and(IsAuxiliaryWindowContext.toNegated(), SessionsWelcomeVisibleContext.toNegated(), InWindowStackContext.negate())
+				},
+				{
+					id: AgentsWindowMenus.TitleBarSessionMenu,
+					group: 'navigation',
+					order: 9,
+					when: stackedLayoutControls,
 				},
 				{
 					id: MenuId.MenubarAppearanceMenu,
@@ -358,10 +367,49 @@ const titleBarPanelWhen = ContextKeyExpr.and(
 	SessionsWelcomeVisibleContext.toNegated(),
 	IsPhoneLayoutContext.negate(),
 	CustomViewVisibleContext.negate(),
-	SessionActivityBarLayoutActionsContext.negate(),
+	ContextKeyExpr.or(InWindowStackContext, SessionActivityBarLayoutActionsContext.negate()),
 );
 const sessionActivityBarPanelWhen = ContextKeyExpr.and(IsAuxiliaryWindowContext.toNegated(), SessionActivityBarLayoutActionsContext);
 const panelAvailable = ContextKeyExpr.or(CustomViewVisibleContext.negate(), CustomViewAllowsPanelContext);
+
+MenuRegistry.appendMenuItem(AgentsWindowMenus.TitleBarSessionMenu, {
+	submenu: AgentsWindowMenus.StackedLayout,
+	title: localize('stackedCustomizeLayout', "Customize Layout"),
+	icon: Codicon.layout,
+	group: 'navigation',
+	order: 8,
+	when: stackedLayoutControls,
+});
+
+MenuRegistry.appendMenuItem(AgentsWindowMenus.StackedLayout, {
+	command: {
+		id: ToggleSidebarVisibilityAction.ID,
+		title: localize('stackedTogglePrimarySidebar', "Primary Side Bar"),
+		toggled: SideBarVisibleContext,
+	},
+	group: 'navigation',
+	order: 0,
+});
+MenuRegistry.appendMenuItem(AgentsWindowMenus.StackedLayout, {
+	command: {
+		id: TogglePanelAction.ID,
+		title: localize('stackedTogglePanel', "Panel"),
+		toggled: PanelVisibleContext,
+		precondition: panelAvailable,
+	},
+	group: 'navigation',
+	order: 1,
+});
+MenuRegistry.appendMenuItem(AgentsWindowMenus.StackedLayout, {
+	command: {
+		id: TOGGLE_SIDE_PANEL_COMMAND_ID,
+		title: localize('stackedToggleSecondarySidebar', "Secondary Side Bar"),
+		toggled: ContextKeyExpr.or(AuxiliaryBarVisibleContext, MainEditorAreaVisibleContext),
+		precondition: CustomViewVisibleContext.negate(),
+	},
+	group: 'navigation',
+	order: 2,
+});
 
 const showPanelCommand = {
 	id: TogglePanelAction.ID,

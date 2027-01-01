@@ -14,12 +14,12 @@ import { Codicon } from '../../../../../../base/common/codicons.js';
 import { localize } from '../../../../../../nls.js';
 import { ContextKeyExpr } from '../../../../../../platform/contextkey/common/contextkey.js';
 import { ProductQualityContext } from '../../../../../../platform/contextkey/common/contextkeys.js';
-import { AuxiliaryBarMaximizedContext, AuxiliaryBarShowingChat, InEditorZenModeContext, SecondarySideBarVisibleContext } from '../../../../../common/contextkeys.js';
+import { AuxiliaryBarShowingChat, InEditorZenModeContext, SecondarySideBarVisibleContext } from '../../../../../common/contextkeys.js';
 import { ChatAgentLocation, ChatConfiguration } from '../../../common/constants.js';
 import { RestoreAuxiliaryBar } from '../../../../../browser/parts/auxiliarybar/auxiliaryBarActions.js';
 import { InWindowStackContext } from '../../../../../services/windowStack/common/windowStack.js';
 import { TOGGLE_CHAT_ACTION_ID } from '../../actions/chatActions.js';
-import { ChatContextKeys } from '../../../common/actions/chatContextKeys.js';
+import { ChatContextKeyExprs, ChatContextKeys } from '../../../common/actions/chatContextKeys.js';
 import { Disposable, DisposableStore, IDisposable } from '../../../../../../base/common/lifecycle.js';
 import { IChatWidget, IChatWidgetService } from '../../chat.js';
 import { IConfigurationService } from '../../../../../../platform/configuration/common/configuration.js';
@@ -279,14 +279,13 @@ MenuRegistry.appendMenuItem(MenuId.CommandCenter, {
 	order: 10002 // to the right of the chat button
 });
 
-const expandedWorkspaceChat = ContextKeyExpr.and(AuxiliaryBarMaximizedContext, AuxiliaryBarShowingChat)!;
 const workspaceChatControls = ContextKeyExpr.and(InWindowStackContext, ChatContextKeys.enabled, InEditorZenModeContext.negate());
 MenuRegistry.appendMenuItems([
 	{
 		id: MenuId.CommandCenter,
 		item: {
 			command: { id: RestoreAuxiliaryBar.ID, title: localize('workspaceChat.restoreCode', "Return to Editor"), icon: Codicon.vscodeInsiders },
-			when: ContextKeyExpr.and(workspaceChatControls, expandedWorkspaceChat),
+			when: ContextKeyExpr.and(workspaceChatControls, ChatContextKeyExprs.expandedWorkspaceChat),
 			order: 10002,
 		}
 	},
@@ -294,7 +293,7 @@ MenuRegistry.appendMenuItems([
 		id: MenuId.CommandCenter,
 		item: {
 			command: { id: TOGGLE_CHAT_ACTION_ID, title: localize('workspaceChat.toggle', "Toggle Workspace Chat"), icon: Codicon.chatSparkle, toggled: ContextKeyExpr.and(AuxiliaryBarShowingChat, SecondarySideBarVisibleContext) },
-			when: ContextKeyExpr.and(workspaceChatControls, expandedWorkspaceChat.negate()),
+			when: ContextKeyExpr.and(workspaceChatControls, ChatContextKeyExprs.expandedWorkspaceChat.negate()),
 			order: 10002,
 		}
 	}

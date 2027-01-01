@@ -51,7 +51,7 @@ const AGENT_SESSIONS_CATEGORY = localize2('chatSessions', "Chat Agent Sessions")
  * Whether the Chat view lays out its sessions itself: not while the Agents view replaces it, nor in Agents mode, which
  * always shows the sessions beside the chat part and would otherwise silently write an orientation it ignores.
  */
-const ChatViewSessionsLayoutConfigurable = ContextKeyExpr.and(ChatContextKeys.agentsViewActive.negate(), AgentsModeActive.negate());
+const ChatViewSessionsLayoutConfigurable = ContextKeyExpr.and(ChatContextKeys.agentsViewActive.negate(), AgentsModeActive.negate(), ChatContextKeyExprs.expandedWorkspaceChat.negate());
 
 //#region Chat View
 

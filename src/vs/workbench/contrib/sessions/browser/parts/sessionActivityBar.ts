@@ -47,7 +47,7 @@ import { sessionActivityBarChatActionContext, SessionActivityBarFloatingContext 
 import { LayoutModeContext } from '../../../../common/contextkeys.js';
 import { IWindowCommandContext } from '../../../../common/windowCommandContext.js';
 import { isPhoneLayout } from '../../../../browser/parts/sessions/mobileLayout.js';
-import { findSessionActivityBarExternalHost, ISessionActivityBarExternalHost, observeSessionActivityBarSize, SESSION_ACTIVITY_BAR_COLUMN_WIDTH } from '../../../../browser/parts/sessions/sessionActivityBarHost.js';
+import { findSessionActivityBarExternalHost, isSessionActivityBarHiddenByWindowStack, ISessionActivityBarExternalHost, observeSessionActivityBarSize, SESSION_ACTIVITY_BAR_COLUMN_WIDTH } from '../../../../browser/parts/sessions/sessionActivityBarHost.js';
 import { SubmenuFlyout } from '../../../../browser/parts/sessions/submenuFlyout.js';
 import { agentsActivityBarBackground, agentsBackground } from '../../../../common/agentsColors.js';
 import { ACTIVITY_BAR_ACTIVE_BACKGROUND, ACTIVITY_BAR_FOREGROUND, ACTIVITY_BAR_INACTIVE_FOREGROUND, MODERN_ACTIVITY_BAR_ITEM_ACTIVE_BACKGROUND, MODERN_ACTIVITY_BAR_ITEM_ACTIVE_FOREGROUND, MODERN_ACTIVITY_BAR_ITEM_HOVER_BACKGROUND, MODERN_ACTIVITY_BAR_ITEM_HOVER_FOREGROUND, MODERN_TAB_ACTIVE_BACKGROUND, MODERN_TAB_ACTIVE_FOREGROUND } from '../../../../common/theme.js';
@@ -79,6 +79,7 @@ export class SessionActivityBar extends Disposable {
 	constructor(
 		container: HTMLElement,
 		@IConfigurationService configurationService: IConfigurationService,
+		@IContextKeyService contextKeyService: IContextKeyService,
 		@IInstantiationService instantiationService: IInstantiationService,
 		@ISessionActivityBarActivityService activityService: ISessionActivityBarActivityService,
 		@IStorageService storageService: IStorageService,
@@ -91,7 +92,9 @@ export class SessionActivityBar extends Disposable {
 
 		let actionsById = new Map<string, IAction>();
 		const renderedChatActions = this._register(new DisposableMap<string, Action>());
-		const enabled = observableFromEvent(this, configurationService.onDidChangeConfiguration, () => !!configurationService.getValue<boolean>(SESSION_ACTIVITY_BAR_SETTING));
+		const configured = observableFromEvent(this, configurationService.onDidChangeConfiguration, () => !!configurationService.getValue<boolean>(SESSION_ACTIVITY_BAR_SETTING));
+		const hiddenByWindowStack = observableFromEvent(this, contextKeyService.onDidChangeContext, () => isSessionActivityBarHiddenByWindowStack(getWindow(container), contextKeyService));
+		const enabled = derived(this, reader => configured.read(reader) && !hiddenByWindowStack.read(reader));
 		const activityBar = this._register(instantiationService.createInstance(MenuActivityBar, container, {
 			menuId: Menus.SessionActivityBar,
 			contextMenuId: Menus.SessionActivityBarContext,

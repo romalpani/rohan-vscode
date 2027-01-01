@@ -4,12 +4,21 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { $ } from '../../../../base/browser/dom.js';
+import { mainWindow } from '../../../../base/browser/window.js';
 import { ISerializableView } from '../../../../base/browser/ui/grid/grid.js';
 import { Emitter } from '../../../../base/common/event.js';
 import { DisposableStore, IDisposable, toDisposable } from '../../../../base/common/lifecycle.js';
 import { constObservable, IObservable, observableFromEvent, observableValue } from '../../../../base/common/observable.js';
 import { MenuActivityBar, MenuActivityBarSize } from '../activitybar/menuActivityBar.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
+import { IContextKeyService } from '../../../../platform/contextkey/common/contextkey.js';
+import { IsAuxiliaryWindowContext, IsSessionsWindowContext } from '../../../common/contextkeys.js';
+import { InWindowStackContext } from '../../../services/windowStack/common/windowStack.js';
+
+export function isSessionActivityBarHiddenByWindowStack(targetWindow: Window, contextKeyService: IContextKeyService): boolean {
+	return targetWindow === mainWindow && !IsAuxiliaryWindowContext.getValue(contextKeyService)
+		&& !!IsSessionsWindowContext.getValue(contextKeyService) && !!InWindowStackContext.getValue(contextKeyService);
+}
 
 /** Width of the strip itself: 24px buttons, 2px padding and a 1px border on each side, in `sessionActivityBar.css`. */
 const STRIP_WIDTH = 30;

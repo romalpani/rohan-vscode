@@ -62,7 +62,8 @@ import '../../../workbench/contrib/sessions/browser/parts/media/sessionView.css'
 import '../../../workbench/contrib/modernUI/browser/media/tabs.css';
 // eslint-disable-next-line local/code-import-patterns
 import '../../../workbench/contrib/modernUI/browser/media/connectedEditorTabs.css';
-import { IsSessionsWindowContext, LayoutModeContext, NotificationsCenterVisibleContext } from '../../../workbench/common/contextkeys.js';
+import { IsAuxiliaryWindowContext, IsSessionsWindowContext, LayoutModeContext, NotificationsCenterVisibleContext } from '../../../workbench/common/contextkeys.js';
+import { InWindowStackContext } from '../../../workbench/services/windowStack/common/windowStack.js';
 import { IWindowCommandContext } from '../../../workbench/common/windowCommandContext.js';
 import { stubSessionsHostLayout } from './sessionsHostLayoutTestUtils.js';
 import { ColorThemeData } from '../../../workbench/services/themes/common/colorThemeData.js';
@@ -1143,6 +1144,27 @@ suite('Sessions - Session Activity Bar', () => {
 			desktop: { created: true, reservedWidth: SESSION_ACTIVITY_BAR_COLUMN_WIDTH },
 			mobile: { created: false, reservedWidth: 0 },
 		});
+	});
+
+	test('joining or leaving a window stack updates the Agents activity bar and its reserved width', () => {
+		const { activityBar, contextKeyService, createDocked } = createActivityBar(store, [changes]);
+		IsSessionsWindowContext.bindTo(contextKeyService).set(true);
+		const stacked = InWindowStackContext.bindTo(contextKeyService);
+		const auxiliary = IsAuxiliaryWindowContext.bindTo(contextKeyService);
+		const docked = createDocked();
+		const states = [[false, false], [true, false], [true, true], [false, false]].map(([inStack, inAuxiliaryWindow]) => {
+			contextKeyService.bufferChangeEvents(() => {
+				stacked.set(inStack);
+				auxiliary.set(inAuxiliaryWindow);
+			});
+			return { visible: activityBar.visible.get(), width: docked.reservedWidth.get() };
+		});
+		assert.deepStrictEqual(states, [
+			{ visible: true, width: SESSION_ACTIVITY_BAR_COLUMN_WIDTH },
+			{ visible: false, width: 0 },
+			{ visible: true, width: SESSION_ACTIVITY_BAR_COLUMN_WIDTH },
+			{ visible: true, width: SESSION_ACTIVITY_BAR_COLUMN_WIDTH },
+		]);
 	});
 
 	test('reserves room beside the chat whether or not the view is active, unless disabled or in the phone layout', () => {

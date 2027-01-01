@@ -45,6 +45,7 @@ import { IAgentWorkbenchLayoutService } from '../../../../browser/workbench.js';
 import { AgentWorkbenchLayout, ISessionsHostLayoutService } from '../../../../../workbench/services/sessions/browser/sessionsHostLayoutService.js';
 import type { SessionView } from '../../../../../workbench/contrib/sessions/browser/parts/sessionView.js';
 import { IsSessionsWindowContext } from '../../../../../workbench/common/contextkeys.js';
+import { InWindowStackContext } from '../../../../../workbench/services/windowStack/common/windowStack.js';
 import { KEYBINDING_CONTEXT_WEBVIEW_FIND_WIDGET_FOCUSED } from '../../../../../workbench/contrib/webview/browser/webview.js';
 import { WebviewFindAccessibilityHelp } from '../../../../../workbench/contrib/webview/browser/webviewFindAccessibilityHelp.js';
 import { ChatConfiguration } from '../../../../../workbench/contrib/chat/common/constants.js';
@@ -63,7 +64,8 @@ suite('SessionsChatAccessibilityHelp', () => {
 		instantiation.stub(ISessionsPartService, new class extends mock<ISessionsPartService>() { }());
 		instantiation.stub(ISessionsService, new class extends mock<ISessionsService>() { }());
 		instantiation.stub(IAgentHostFilterService, { selectedHost: undefined });
-		instantiation.stub(IWorkbenchLayoutService, { mainContainer: mainWindow.document.createElement('div') });
+		const mainContainer = mainWindow.document.createElement('div');
+		instantiation.stub(IWorkbenchLayoutService, { mainContainer, activeContainer: mainContainer });
 		instantiation.stub(ISessionsHostLayoutService, { agentWorkbenchLayout: AgentWorkbenchLayout.Desktop });
 		return store.add(new SessionsChatAccessibilityHelp().getProvider(instantiation)).provideContent();
 	}
@@ -201,17 +203,18 @@ suite('SessionsChatAccessibilityHelp', () => {
 		});
 	});
 
-	test('includes separate-window navigation while AI is visible, and activity-bar navigation only when enabled', () => {
+	test('includes separate-window navigation while AI is visible, and activity-bar navigation only when shown', () => {
 		assert.deepStrictEqual([
 			{ activityBar: false, disabled: false, hidden: false },
 			{ activityBar: true, disabled: false, hidden: false },
 			{ activityBar: true, disabled: true, hidden: false },
 			{ activityBar: true, disabled: false, hidden: true },
-		].map(({ activityBar, disabled, hidden }) => {
+			{ activityBar: true, disabled: false, hidden: false, stacked: true },
+		].map(({ activityBar, disabled, hidden, stacked }) => {
 			const help = getHelp(new TestConfigurationService({
 				[SESSION_ACTIVITY_BAR_SETTING]: activityBar,
 				'chat.disableAIFeatures': disabled,
-			}), false, hidden);
+			}), false, hidden, { [IsSessionsWindowContext.key]: true, [InWindowStackContext.key]: !!stacked });
 			return {
 				window: help.includes('Use Open Chat in New Window'),
 				newSession: help.includes('In a chat window, New Session<keybinding:sessions.chatWindow.newSession>'),
@@ -222,6 +225,7 @@ suite('SessionsChatAccessibilityHelp', () => {
 			{ window: true, newSession: true, activityBar: true },
 			{ window: false, newSession: false, activityBar: true },
 			{ window: false, newSession: false, activityBar: true },
+			{ window: true, newSession: true, activityBar: false },
 		]);
 	});
 

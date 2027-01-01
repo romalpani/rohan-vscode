@@ -149,6 +149,21 @@
 }
 
 /* Sessions control: side by side */
+.monaco-workbench.monaco-enable-motion .chat-viewpane.expanded-workspace-chat.sessions-control-orientation-sidebyside .agent-sessions-container {
+	animation: workspace-chat-sessions-enter 180ms ease-out;
+}
+
+@keyframes workspace-chat-sessions-enter {
+	from {
+		clip-path: inset(0 100% 0 0);
+		transform: translateX(-16px);
+	}
+	to {
+		clip-path: inset(0);
+		transform: translateX(0);
+	}
+}
+
 .chat-viewpane.has-sessions-control.sessions-control-orientation-sidebyside {
 
 	&.chat-view-position-left > .voice-agent-controls-wrapper {

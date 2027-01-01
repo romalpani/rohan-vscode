@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ServicesAccessor } from '../../../../editor/browser/editorExtensions.js';
-import { getActiveElement, isHTMLElement } from '../../../../base/browser/dom.js';
+import { getActiveElement, getWindow, isHTMLElement } from '../../../../base/browser/dom.js';
 import { isMacintosh, isWeb } from '../../../../base/common/platform.js';
 import { AccessibleViewProviderId, AccessibleViewType, AccessibleContentProvider } from '../../../../platform/accessibility/browser/accessibleView.js';
 import { getModePickerAccessibilityHelp } from '../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostModePickerPresentation.js';
@@ -14,6 +14,7 @@ import { isResponseSelectionSupported } from '../../../../workbench/contrib/chat
 import { IAccessibleViewImplementation } from '../../../../platform/accessibility/browser/accessibleViewRegistry.js';
 import { AccessibilityVerbositySettingId } from '../../../../workbench/contrib/accessibility/browser/accessibilityConfiguration.js';
 import { IsSessionsWindowContext } from '../../../../workbench/common/contextkeys.js';
+import { isSessionActivityBarHiddenByWindowStack } from '../../../../workbench/browser/parts/sessions/sessionActivityBarHost.js';
 import { ContextKeyExpr, IContextKeyService } from '../../../../platform/contextkey/common/contextkey.js';
 import { ChatContextKeys } from '../../../../workbench/contrib/chat/common/actions/chatContextKeys.js';
 import { SESSIONS_LIST_PROMOTE_NEW_CHAT_ACTION_DEFAULT, SessionsListPromoteNewChatActionContext, SessionWorkspaceEditorFocusedContext, SessionWorkspacesEnabledContext, SessionWorktreeCleanupEditorFocusedContext } from '../../../../workbench/contrib/sessions/common/contextkeys.js';
@@ -391,7 +392,9 @@ export class SessionsChatAccessibilityHelp implements IAccessibleViewImplementat
 		content.push(localize('sessionsChat.openPullRequest', "When the session is associated with GitHub pull requests, a status pill above the chat input shows the pull request number or count. Activate it to open a single pull request or choose from the associated pull requests{0}.", '<keybinding:workbench.agentSessions.action.openPullRequest>'));
 		content.push(localize('sessionsChat.filesView', "Focus the Files Explorer view{0}.", '<keybinding:workbench.action.agentSessions.focusChangesFileView>'));
 		content.push(localize('sessionsChat.sessionsView', "Focus the Chat Sessions view{0}.", '<keybinding:workbench.action.chat.focusAgentSessionsViewer>'));
-		if (accessor.get(ISessionsHostLayoutService).agentWorkbenchLayout === AgentWorkbenchLayout.Desktop && !isPhoneLayout(accessor.get(IWorkbenchLayoutService)) && configurationService.getValue<boolean>(SESSION_ACTIVITY_BAR_SETTING)) {
+		const layoutService = accessor.get(IWorkbenchLayoutService);
+		if (accessor.get(ISessionsHostLayoutService).agentWorkbenchLayout === AgentWorkbenchLayout.Desktop && !isPhoneLayout(layoutService) && configurationService.getValue<boolean>(SESSION_ACTIVITY_BAR_SETTING)
+			&& !isSessionActivityBarHiddenByWindowStack(getWindow(layoutService.activeContainer), accessor.get(IContextKeyService))) {
 			content.push(localize('sessionsChat.sessionActivityBar', "When {0} is enabled, Tab past the input controls to reach the Session Activity Bar. Up and Down Arrow move between entries; Enter or Space opens one. The Changes label includes unread changes and diff counts. A Canvas submenu opens with Enter, Space, or Left Arrow and closes with Right Arrow or Escape. Open an entry's context menu{1} to hide it or the activity bar.", SESSION_ACTIVITY_BAR_SETTING, '<keybinding:editor.action.showContextMenu>'));
 		}
 		if (!isPhoneLayout(accessor.get(IWorkbenchLayoutService))) {

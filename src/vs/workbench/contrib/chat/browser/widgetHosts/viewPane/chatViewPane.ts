@@ -306,7 +306,8 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 	}
 
 	private isMaximizedInWindowStack(): boolean {
-		return this.layoutService.isAuxiliaryBarMaximized() && !!InWindowStackContext.getValue(this.contextKeyService);
+		return this.viewDescriptorService.getViewLocationById(this.id) === ViewContainerLocation.AuxiliaryBar
+			&& this.layoutService.isAuxiliaryBarMaximized() && !!InWindowStackContext.getValue(this.contextKeyService);
 	}
 
 	private getSessionHoverPosition() {
@@ -338,6 +339,7 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 
 		this.viewPaneContainer?.classList.toggle('chat-view-position-left', position === Position.LEFT);
 		this.viewPaneContainer?.classList.toggle('chat-view-position-right', position === Position.RIGHT);
+		this.viewPaneContainer?.classList.toggle('expanded-workspace-chat', this.isMaximizedInWindowStack());
 
 		if (fromEvent) {
 			this.relayout();
@@ -1135,18 +1137,19 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 		}
 
 		let newSessionsContainerVisible: boolean;
+		const expandedWorkspaceChat = this.isMaximizedInWindowStack();
 		if (this.chatViewHostService.sessionsOnly.get()) {
 			newSessionsContainerVisible = !this.welcomeController?.isShowingWelcome.get(); // only the sessions show
 		} else if (this.sessionsListRevealCount > 0) {
 			newSessionsContainerVisible = true;
-		} else if (!this.configurationService.getValue<boolean>(ChatConfiguration.ChatViewSessionsEnabled)) {
+		} else if (!expandedWorkspaceChat && !this.configurationService.getValue<boolean>(ChatConfiguration.ChatViewSessionsEnabled)) {
 			newSessionsContainerVisible = false; // disabled in settings
 		} else {
 
 			// Sessions control: stacked
 			if (this.sessionsViewerOrientation === AgentSessionsViewerOrientation.Stacked) {
 				newSessionsContainerVisible =
-					(!!this.chatEntitlementService.sentiment.completed || this.chatEntitlementService.hasByokModels) &&					// chat is setup (otherwise make room for terms and welcome)
+					(expandedWorkspaceChat || !!this.chatEntitlementService.sentiment.completed || this.chatEntitlementService.hasByokModels) &&	// reserve space for setup in the ordinary Chat layout
 					(!this._widget || (this._widget.isEmpty() && !!this._widget.viewModel && !this._widget.viewModel.model.title)) &&	// chat widget empty (but not when model is loading or has a title)
 					this._sessionsListSuppressionCount === 0 &&																			// not mid-transition (a slow session transiently shows an empty widget)
 					!this.welcomeController?.isShowingWelcome.get();																	// welcome not showing
@@ -1156,7 +1159,7 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 			else {
 				newSessionsContainerVisible =
 					!this.welcomeController?.isShowingWelcome.get() &&													// welcome not showing
-					!!this.lastDimensions && this.lastDimensions.width >= ChatViewPane.SESSIONS_SIDEBAR_VIEW_MIN_WIDTH;	// has sessions or is showing all sessions
+					(expandedWorkspaceChat || (!!this.lastDimensions && this.lastDimensions.width >= ChatViewPane.SESSIONS_SIDEBAR_VIEW_MIN_WIDTH));
 			}
 		}
 
@@ -2142,14 +2145,18 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 		const oldSessionsViewerOrientation = this.sessionsViewerOrientation;
 		let newSessionsViewerOrientation: AgentSessionsViewerOrientation;
 		const sessionsOnly = !!this.chatViewHostService.sessionsOnly.get();
-		switch (sessionsOnly ? 'stacked' : this.sessionsViewerOrientationConfiguration) {
+		const expandedWorkspaceChat = this.isMaximizedInWindowStack();
+		const minWidth = expandedWorkspaceChat
+			? ChatViewPane.CHAT_WIDGET_DEFAULT_WIDTH + ChatViewPane.SESSIONS_SIDEBAR_MIN_WIDTH + ChatViewPane.SESSIONS_SIDEBAR_BORDER_WIDTH
+			: ChatViewPane.SESSIONS_SIDEBAR_VIEW_MIN_WIDTH;
+		switch (sessionsOnly ? 'stacked' : expandedWorkspaceChat ? 'sideBySide' : this.sessionsViewerOrientationConfiguration) {
 			// Stacked
 			case 'stacked':
 				newSessionsViewerOrientation = AgentSessionsViewerOrientation.Stacked;
 				break;
 			// Update orientation based on available width
 			default:
-				newSessionsViewerOrientation = width >= ChatViewPane.SESSIONS_SIDEBAR_VIEW_MIN_WIDTH ? AgentSessionsViewerOrientation.SideBySide : AgentSessionsViewerOrientation.Stacked;
+				newSessionsViewerOrientation = width >= minWidth ? AgentSessionsViewerOrientation.SideBySide : AgentSessionsViewerOrientation.Stacked;
 		}
 
 		this.sessionsViewerOrientation = newSessionsViewerOrientation;
@@ -2291,7 +2298,7 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 			const delta = e.currentX - e.startX;
 			const newWidth = position === Position.RIGHT ? sashStartWidth - delta : sashStartWidth + delta;
 
-			if (newWidth < ChatViewPane.SESSIONS_SIDEBAR_SNAP_THRESHOLD) {
+			if (newWidth < ChatViewPane.SESSIONS_SIDEBAR_SNAP_THRESHOLD && !this.isMaximizedInWindowStack()) {
 				this.updateConfiguredSessionsViewerOrientation('stacked'); // snap to stacked when sized small enough
 				return;
 			}

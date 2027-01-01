@@ -22,6 +22,7 @@ export const AgentsWindowMenus = {
 	TitleBarSessionMenu: new MenuId('SessionsTitleBarSessionMenu'),
 	TitleBarAccessibility: new MenuId('SessionsTitleBarAccessibility'),
 	TitleBarRightLayout: new MenuId('SessionsTitleBarRightLayout'),
+	StackedLayout: new MenuId('SessionsStackedLayout'),
 	/** The Layout menu of a window with layout modes, such as a chat window: how it shows its chat and its editor parts. */
 	WindowLayout: new MenuId('SessionsWindowLayout'),
 	/**

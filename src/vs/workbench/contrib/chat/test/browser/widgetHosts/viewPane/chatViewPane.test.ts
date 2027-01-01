@@ -45,6 +45,8 @@ import { ChatConfiguration } from '../../../../common/constants.js';
 import { AgentSessionsViewerOrientation } from '../../../../browser/agentSessions/agentSessions.js';
 import { IWorkbenchLayoutService, Position } from '../../../../../../services/layout/browser/layoutService.js';
 import { IViewDescriptorService, ViewContainerLocation } from '../../../../../../common/views.js';
+import { MockContextKeyService } from '../../../../../../../platform/keybinding/test/common/mockKeybindingService.js';
+import { InWindowStackContext } from '../../../../../../services/windowStack/common/windowStack.js';
 
 function createChatViewHost(instantiationService: TestInstantiationService): ChatViewHostService {
 	stubChatViewHostServiceDependencies(instantiationService);
@@ -78,6 +80,7 @@ suite('ChatViewPane sessions refresh', () => {
 		const configuration = new TestConfigurationService({ [ChatConfiguration.ChatViewSessionsEnabled]: true });
 		let bodyVisible = false;
 		const host = {
+			isMaximizedInWindowStack: () => false,
 			sessionsContainer: document.createElement('div'),
 			viewPaneContainer: document.createElement('div'),
 			sessionsControl: { setVisible: (visible: boolean) => visibility.push(visible) },
@@ -111,6 +114,7 @@ suite('ChatViewPane sessions refresh', () => {
 		const visibility: boolean[] = [];
 		const sessionsOnly = observableValue('sessionsOnly', true);
 		const host = {
+			isMaximizedInWindowStack: () => false,
 			sessionsContainer: document.createElement('div'),
 			viewPaneContainer: document.createElement('div'),
 			sessionsControl: { setVisible: (visible: boolean) => visibility.push(visible) },
@@ -129,6 +133,43 @@ suite('ChatViewPane sessions refresh', () => {
 		sessionsOnly.set(false, undefined);
 		update.call(host);
 		assert.deepStrictEqual(visibility, [true, false]);
+	});
+
+	test('expanded workspace sessions ignore the editor preference without crowding out a narrow conversation', () => {
+		const contextKeyService = new MockContextKeyService();
+		InWindowStackContext.bindTo(contextKeyService).set(true);
+		let maximized = false;
+		let hasSession = true;
+		const host = {
+			contextKeyService,
+			id: 'chat',
+			layoutService: { isAuxiliaryBarMaximized: () => maximized },
+			viewDescriptorService: { getViewLocationById: () => ViewContainerLocation.AuxiliaryBar },
+			isMaximizedInWindowStack: Reflect.get(ChatViewPane.prototype, 'isMaximizedInWindowStack'),
+			sessionsContainer: document.createElement('div'),
+			viewPaneContainer: document.createElement('div'),
+			chatViewHostService: { sessionsOnly: constObservable(false) },
+			configurationService: new TestConfigurationService({ [ChatConfiguration.ChatViewSessionsEnabled]: false }),
+			sessionsViewerVisibilityContext: { set: () => { } },
+			sessionsViewerOrientation: AgentSessionsViewerOrientation.SideBySide,
+			chatEntitlementService: { sentiment: { completed: false } },
+			_widget: { isEmpty: () => !hasSession, get viewModel() { return { model: { title: hasSession ? 'Selected session' : undefined } }; } },
+			_sessionsListSuppressionCount: 0,
+		};
+		const update = Reflect.get(ChatViewPane.prototype, 'updateSessionsControlVisibility') as (this: typeof host) => { visible: boolean };
+		const visibility = [
+			{ expanded: false, narrow: false, selected: true },
+			{ expanded: true, narrow: false, selected: true },
+			{ expanded: true, narrow: true, selected: true },
+			{ expanded: true, narrow: true, selected: false },
+			{ expanded: false, narrow: true, selected: false },
+		].map(({ expanded, narrow, selected }) => {
+			maximized = expanded;
+			host.sessionsViewerOrientation = narrow ? AgentSessionsViewerOrientation.Stacked : AgentSessionsViewerOrientation.SideBySide;
+			hasSession = selected;
+			return update.call(host).visible;
+		});
+		assert.deepStrictEqual(visibility, [false, true, false, true, false]);
 	});
 
 	test('New Chat that is not its own is left to the chat widget it acts on', async () => {
@@ -544,7 +585,8 @@ suite('ChatViewPane title actions', () => {
 			chatAgentService: { onDidChangeAgents: Event.None },
 			chatSessionsService: { onDidCommitSession: Event.None },
 			configurationService: { onDidChangeConfiguration: Event.None },
-			layoutService: { onDidChangePanelPosition: Event.None, onDidChangePartVisibility: Event.None },
+			contextKeyService: new MockContextKeyService(),
+			layoutService: { onDidChangePanelPosition: Event.None, onDidChangePartVisibility: Event.None, onDidChangeAuxiliaryBarMaximized: Event.None },
 			viewDescriptorService: {
 				onDidChangeContainerLocation: containerLocationChanged.event,
 				getViewContainerByViewId: () => container,

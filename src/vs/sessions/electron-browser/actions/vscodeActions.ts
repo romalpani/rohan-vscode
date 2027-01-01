@@ -47,7 +47,7 @@ import { IChat, ISession, ISessionWorkspaceConfig, isSessionCreated } from '../.
 import { IResolvedSessionWorkspaceFile, ISessionWorkspacesService } from '../../../workbench/services/sessions/common/sessionWorkspaces.js';
 import { extUriBiasedIgnorePathCase } from '../../../base/common/resources.js';
 import { isWorkspaceIdentifier } from '../../../platform/workspace/common/workspace.js';
-import { IWindowStackService } from '../../../workbench/services/windowStack/common/windowStack.js';
+import { InWindowStackContext, IWindowStackService } from '../../../workbench/services/windowStack/common/windowStack.js';
 
 export class OpenSessionInVSCodeAction extends Action2 {
 	static readonly ID = OPEN_SESSION_IN_VSCODE_COMMAND_ID;
@@ -62,7 +62,11 @@ export class OpenSessionInVSCodeAction extends Action2 {
 				id: AgentsWindowMenus.TitleBarCenterRight,
 				group: 'navigation',
 				order: 7,
-				when: ContextKeyExpr.and(ContextKeyExpr.or(IsAuxiliaryWindowContext.toNegated(), LayoutModeContext)!, SessionsWelcomeVisibleContext.toNegated(), IsPhoneLayoutContext.negate()),
+				when: ContextKeyExpr.and(ContextKeyExpr.or(IsAuxiliaryWindowContext, InWindowStackContext.negate()), ContextKeyExpr.or(IsAuxiliaryWindowContext.toNegated(), LayoutModeContext), SessionsWelcomeVisibleContext.toNegated(), IsPhoneLayoutContext.negate()),
+			}, {
+				id: AgentsWindowMenus.CommandCenter,
+				order: 10002,
+				when: ContextKeyExpr.and(InWindowStackContext, IsAuxiliaryWindowContext.toNegated(), SessionsWelcomeVisibleContext.toNegated(), IsPhoneLayoutContext.negate()),
 			}]
 		});
 	}

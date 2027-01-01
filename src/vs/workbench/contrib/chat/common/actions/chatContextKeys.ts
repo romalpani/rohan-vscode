@@ -7,7 +7,8 @@ import { localize } from '../../../../../nls.js';
 import type { ComputerUseAvailabilityState } from '../../../../../platform/agentHost/common/computerUse.js';
 import { ContextKeyExpr, RawContextKey } from '../../../../../platform/contextkey/common/contextkey.js';
 import { IsWebContext } from '../../../../../platform/contextkey/common/contextkeys.js';
-import { RemoteNameContext } from '../../../../common/contextkeys.js';
+import { AuxiliaryBarMaximizedContext, AuxiliaryBarShowingChat, RemoteNameContext } from '../../../../common/contextkeys.js';
+import { InWindowStackContext } from '../../../../services/windowStack/common/windowStack.js';
 import { ViewContainerLocation } from '../../../../common/views.js';
 import { ChatEntitlementContextKeys } from '../../../../services/chat/common/chatEntitlementService.js';
 import { ChatAccountPolicyGateActiveContext } from '../../../../services/policies/common/accountPolicyService.js';
@@ -226,6 +227,8 @@ export namespace ChatContextKeys {
 }
 
 export namespace ChatContextKeyExprs {
+
+	export const expandedWorkspaceChat = ContextKeyExpr.and(InWindowStackContext, AuxiliaryBarMaximizedContext, AuxiliaryBarShowingChat)!;
 
 	export const inEditingMode = ContextKeyExpr.or(
 		ChatContextKeys.chatModeKind.isEqualTo(ChatModeKind.Edit),
